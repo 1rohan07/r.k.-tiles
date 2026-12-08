@@ -192,6 +192,18 @@ main > input[type=date], main > div > input[type=date], main > div > input[type=
 .list > .size-head { background: #fff6d6; }
 .size-fill { background: #fff3c4; border-color: #e0c060; }
 
+/* size groups */
+.chips { display: flex; gap: .45rem; overflow-x: auto; padding: .1rem 0 .6rem; scrollbar-width: none; }
+.chip {
+  flex: 0 0 auto; border: 1px solid #c9d8dd; background: #fff; color: var(--brand-dark); border-radius: 99px;
+  padding: .45rem .85rem; font: inherit; font-size: .9rem; font-weight: 600; cursor: pointer;
+}
+.chip span { display: inline-block; min-width: 1.3rem; margin-left: .2rem; padding: 0 .3rem; border-radius: 99px; background: var(--brand-soft); font-size: .75rem; }
+.chip.on { background: var(--grad); color: #fff; border-color: transparent; }
+.chip.on span { background: rgba(255,255,255,.25); }
+.size-title { display: flex; align-items: baseline; gap: .5rem; margin: 1.1rem 0 .45rem; }
+.size-title small { font-weight: normal; }
+
 /* menu */
 .menu { display: grid; grid-template-columns: 1fr 1fr; gap: .6rem; }
 .menu a {

@@ -82,6 +82,16 @@ export function allSizes(tiles) {
   return [...SIZES, ...[...new Set(tiles.map(t => t.size).filter(s => s && !seen.has(s)))].sort()];
 }
 
+// [[size, tiles sorted by code], ...] in size order; tiles without a size come last as ''
+export function groupBySize(tiles) {
+  const sorted = tiles.slice().sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  const groups = allSizes(tiles).map(s => [s, sorted.filter(t => t.size === s)]).filter(([, list]) => list.length);
+  const none = sorted.filter(t => !t.size);
+  if (none.length) groups.push(['', none]);
+  return groups;
+}
+export const sizeTitle = s => s || T('No size', 'बिना साइज़');
+
 export function tileLabel(t) {
   if (!t) return '?';
   return `${t.code}${t.size ? ' · ' + t.size : ''}`;

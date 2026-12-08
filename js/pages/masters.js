@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { L, T, h, num, today, addDays, toast, go, busy, ask, emptyState, allSizes, normSize } from '../ui.js';
+import { L, T, h, num, today, addDays, toast, go, busy, ask, emptyState, allSizes, normSize, groupBySize, sizeTitle } from '../ui.js';
 
 // ---------- More menu ----------
 export async function morePage({ el }) {
@@ -39,18 +39,22 @@ export async function morePage({ el }) {
 
 // ---------- Tiles ----------
 export async function tilesPage({ el, query }) {
-  const tiles = (await db.all('tiles')).slice().sort((a, b) => a.code.localeCompare(b.code));
+  const tiles = await db.all('tiles');
   el.innerHTML = `
     <div class="row-head"><h2>${L('Tiles', 'टाइल')} (${tiles.length})</h2>
       <a class="btn primary" href="#/tile/new">＋ ${L('Add', 'जोड़ें')}</a></div>
-    <div class="list">${tiles.map(t => `<a class="row" href="#/tile/${t.id}/edit">
-      <span><b>${h(t.code)}</b> <small>${h(t.size)} ${h(t.name)}</small></span><span>₹${num(t.default_rate)}</span></a>`).join('')
-      || emptyState('No tiles yet', 'अभी कोई टाइल नहीं')}</div>
+    ${groupBySize(tiles).map(([s, list]) => `
+      <h3 class="size-title">${h(sizeTitle(s))} <small>${list.length} ${T('tiles', 'टाइल')}</small></h3>
+      <div class="list">${list.map(t => `<a class="row" href="#/tile/${t.id}/edit">
+        <span><b>${h(t.code)}</b> <small>${h(t.name)}</small></span><span>${num(t.default_rate) ? '₹' + num(t.default_rate) : `<small>${T('no rate', 'रेट नहीं')}</small>`}</span></a>`).join('')}</div>`).join('')
+      || emptyState('No tiles yet', 'अभी कोई टाइल नहीं')}
     <details class="card" ${query.bulk ? 'open' : ''}>
       <summary>${L('Add many tiles at once', 'एक साथ कई टाइल जोड़ें')}</summary>
       <p><small>${L('One tile per line: code, size, name, default rate', 'हर लाइन: कोड, साइज़, नाम, रेट')}<br>
         e.g. <code>GV-601, 24x24, Glossy White, 520</code></small></p>
-      <textarea id="bulk" rows="6">${h(query.bulk || '')}</textarea>
+      <label class="form-label">${L('Size for lines without a size', 'जिन लाइनों में साइज़ नहीं, उनका साइज़')}
+        <select id="bulkSize"><option value="">—</option>${allSizes(tiles).map(s => `<option>${h(s)}</option>`).join('')}</select></label>
+      <textarea id="bulk" rows="6" placeholder="${T('e.g. pick 2x2 above, then one code per line', 'जैसे ऊपर 2x2 चुनें, फिर हर लाइन में एक कोड')}">${h(query.bulk || '')}</textarea>
       <button class="btn primary" id="bulkSave">${L('Add all', 'सब जोड़ें')}</button>
     </details>`;
   el.querySelector('#bulkSave').onclick = e => busy(e.currentTarget, async () => {
@@ -61,7 +65,7 @@ export async function tilesPage({ el, query }) {
       if (!code) continue;
       if (existing.has(code.toLowerCase())) { skipped.push(code); continue; }
       existing.add(code.toLowerCase());
-      rows.push({ code, size: normSize(size), name, default_rate: num(rate) });
+      rows.push({ code, size: normSize(size) || el.querySelector('#bulkSize').value, name, default_rate: num(rate) });
     }
     await db.insert('tiles', rows);
     toast(`${rows.length} ${T('added', 'जोड़े')}${skipped.length ? ` · ${skipped.length} ${T('already existed', 'पहले से थे')}` : ''}`);

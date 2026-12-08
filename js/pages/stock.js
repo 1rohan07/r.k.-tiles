@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { L, T, h, num, today, fmtDate, toast, go, busy, byId, emptyState, tileLabel, tileDatalist, findTile } from '../ui.js';
+import { L, T, h, num, today, fmtDate, toast, go, busy, byId, emptyState, tileLabel, tileDatalist, findTile, groupBySize, sizeTitle } from '../ui.js';
 import { stockByTile, godownOf, samplesAtCounter, MOVE_LABEL } from '../calc.js';
 import { parseLines, sheetToLines, readSheet, ocrImage } from '../importer.js';
 
@@ -13,12 +13,13 @@ const STOCK_FLAG = {
 export async function stockPage({ el, query }) {
   const { tiles, stock_moves } = await db.load('tiles', 'stock_moves');
   const stock = stockByTile(stock_moves);
-  const sizes = [...new Set(tiles.map(t => t.size).filter(Boolean))].sort();
-  const rows = tiles.slice().sort((a, b) => a.code.localeCompare(b.code)).map(t => {
+  const info = t => {
     const s = stock.get(t.id) || { godown: 0, samplesOut: 0 };
     return { t, ...s, low: s.godown < (t.low_stock || 0) || s.godown < 0 };
-  });
-  const totalBoxes = rows.reduce((a, r) => a + r.godown, 0);
+  };
+  const groups = groupBySize(tiles).map(([size, list]) => [size, list.map(info)]);
+  const totalBoxes = groups.reduce((a, [, rows]) => a + rows.reduce((b, r) => b + r.godown, 0), 0);
+  const pick = query.size ?? '';
   el.innerHTML = `
     <div class="row-head"><h2>${L('Stock List', 'स्टॉक लिस्ट')}</h2>
       <a class="btn" href="#/tile/new">＋ ${L('Tile', 'टाइल')}</a></div>
@@ -28,24 +29,43 @@ export async function stockPage({ el, query }) {
       <a class="btn" href="#/stock/adjust">${L('Correction', 'सुधार')}</a>
       <a class="btn" href="#/tiles">${L('Tiles & rates', 'टाइल और रेट')}</a>
     </div>
+    <div class="chips" id="chips">
+      <button type="button" class="chip" data-size="*">${T('All sizes', 'सभी साइज़')}</button>
+      ${groups.map(([s, rows]) => `<button type="button" class="chip" data-size="${h(s)}">${h(sizeTitle(s))} <span>${rows.length}</span></button>`).join('')}
+    </div>
     <div class="filters">
       <input type="search" id="q" placeholder="${T('Search code / name', 'कोड / नाम खोजें')}">
-      <select id="size"><option value="">${T('All sizes', 'सभी साइज़')}</option>${sizes.map(s => `<option>${h(s)}</option>`).join('')}</select>
       <label class="check"><input type="checkbox" id="low" ${query.low ? 'checked' : ''}> ${L('Low only', 'सिर्फ कम')}</label>
     </div>
-    <div class="list stock-list">
-      <div class="row head"><span>${L('Tile', 'टाइल')}</span><span class="nums3"><span>${L('Warehouse', 'गोदाम')}</span><span>${L('Samples out', 'सैंपल बाहर')}</span></span></div>
-      ${rows.map(r => `<a class="row ${r.low ? 'low' : ''}" href="#/tile/${r.t.id}" data-q="${h((r.t.code + ' ' + r.t.name).toLowerCase())}" data-size="${h(r.t.size)}" data-low="${r.low ? 1 : ''}">
-        <span><b>${h(r.t.code)}</b> <small>${h(r.t.size)} ${h(r.t.name)}</small></span>
-        <span class="nums3"><b>${r.godown}</b><span>${r.samplesOut || ''}</span></span></a>`).join('') || emptyState('No tiles yet. Add your tile codes first.', 'अभी कोई टाइल नहीं')}
-    </div>
+    ${groups.map(([s, rows]) => `
+    <div class="size-sec" data-size="${h(s)}">
+      <h3 class="size-title">${h(sizeTitle(s))} <small>${rows.length} ${T('tiles', 'टाइल')} · ${rows.reduce((a, r) => a + r.godown, 0)} ${T('boxes', 'डिब्बे')}</small></h3>
+      <div class="list stock-list">
+        <div class="row head"><span>${L('Tile', 'टाइल')}</span><span class="nums3"><span>${L('Warehouse', 'गोदाम')}</span><span>${L('Samples out', 'सैंपल बाहर')}</span></span></div>
+        ${rows.map(r => `<a class="row ${r.low ? 'low' : ''}" href="#/tile/${r.t.id}" data-q="${h((r.t.code + ' ' + r.t.name).toLowerCase())}" data-low="${r.low ? 1 : ''}">
+          <span><b>${h(r.t.code)}</b> <small>${h(r.t.name)}</small></span>
+          <span class="nums3"><b>${r.godown}</b><span>${r.samplesOut || ''}</span></span></a>`).join('')}
+      </div>
+    </div>`).join('') || emptyState('No tiles yet. Add your tile codes first.', 'अभी कोई टाइल नहीं')}
     <div class="total">${L('Total boxes in warehouse', 'गोदाम में कुल डिब्बे')}: <b>${totalBoxes}</b></div>`;
+  let size = groups.some(([s]) => s === pick) ? pick : '*';
   const apply = () => {
-    const q = el.querySelector('#q').value.toLowerCase(), sz = el.querySelector('#size').value, lowOnly = el.querySelector('#low').checked;
-    el.querySelectorAll('.stock-list a.row').forEach(r => r.classList.toggle('hidden',
-      !r.dataset.q.includes(q) || (sz && r.dataset.size !== sz) || (lowOnly && !r.dataset.low)));
+    const q = el.querySelector('#q').value.toLowerCase(), lowOnly = el.querySelector('#low').checked;
+    el.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c.dataset.size === size));
+    el.querySelectorAll('.size-sec').forEach(sec => {
+      let any = false;
+      sec.querySelectorAll('a.row').forEach(r => {
+        const show = r.dataset.q.includes(q) && (!lowOnly || r.dataset.low);
+        r.classList.toggle('hidden', !show); any ||= show;
+      });
+      sec.classList.toggle('hidden', !any || (size !== '*' && sec.dataset.size !== size));
+    });
   };
-  el.querySelectorAll('#q,#size,#low').forEach(i => i.addEventListener('input', apply));
+  el.querySelector('#chips').onclick = e => { const c = e.target.closest('.chip'); if (c) {
+    size = c.dataset.size; apply();
+    history.replaceState(null, '', '#/stock' + (size === '*' ? '' : '?size=' + encodeURIComponent(size))); // keep choice on refresh
+  } };
+  el.querySelectorAll('#q,#low').forEach(i => i.addEventListener('input', apply));
   apply();
 }
 
