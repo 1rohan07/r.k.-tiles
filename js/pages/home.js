@@ -12,26 +12,35 @@ export async function homePage({ el }) {
   const totalDue = sum(wholesale, c => counterMoney(c.id, parchis, payments).due);
   const cashToday = sum(payments.filter(p => p.date === d), 'amount');
   const stock = stockByTile(stock_moves);
+  const totalBoxes = [...stock.values()].reduce((a, s) => a + (s.godown || 0), 0);
   const low = tiles.filter(t => (stock.get(t.id)?.godown || 0) < (t.low_stock || 0) || (stock.get(t.id)?.godown || 0) < 0);
 
   el.innerHTML = `
     ${db.isDemo ? `<div class="card notice">${L('Demo mode: data is saved only in this browser.', 'डेमो: डेटा सिर्फ इसी फ़ोन में है।')}
       <a href="#/more">${L('Load sample data', 'नमूना डेटा')}</a></div>` : ''}
-    <h2>${fmtDate(d)}</h2>
-    <div class="grid2">
-      <a class="stat" href="#/parchis?date=${d}"><b>${todays.length}</b>${L('Parchis today', 'आज की पर्ची')}</a>
-      <a class="stat ${pending.length ? 'warn' : ''}" href="#/godown"><b>${pending.length}</b>${L('To dispatch', 'भेजना बाकी')}</a>
-      <a class="stat ${unchecked.length ? 'warn' : ''}" href="#/check"><b>${unchecked.length}</b>${L('Not checked today', 'आज जाँच बाकी')}</a>
-      <a class="stat" href="#/counters"><b>${money(totalDue)}</b>${L('Due from counters', 'काउंटर से लेना')}</a>
-      <div class="stat"><b>${money(cashToday)}</b>${L('Received today', 'आज मिला')}</div>
-      <a class="stat ${low.length ? 'bad' : ''}" href="#/stock?low=1"><b>${low.length}</b>${L('Low stock tiles', 'कम स्टॉक')}</a>
+    <div class="hero">
+      <div class="date">${fmtDate(d)}</div>
+      <div class="big">${money(totalDue)}</div>
+      <div>${L('Due from counters', 'काउंटर से लेना')}</div>
+      <div class="hero-row">
+        <a href="#/parchis?date=${d}"><b>${todays.length}</b>${L('Parchis today', 'आज की पर्ची')}</a>
+        <a href="#/counters"><b>${money(cashToday)}</b>${L('Received today', 'आज मिला')}</a>
+      </div>
     </div>
 
-    <div class="actions">
-      <a class="btn primary big" href="#/parchi/new">＋ ${L('New Parchi', 'नई पर्ची')}</a>
-      <a class="btn big" href="#/import">📥 ${L('Import from notes / photo / Excel', 'नोट्स / फोटो / एक्सेल से पर्ची')}</a>
-      <a class="btn big" href="#/retail/new">${L('Shop Sale', 'दुकान बिक्री')}</a>
-      <a class="btn big" href="#/stock/inward">${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
+    <div class="grid2">
+      <a class="stat c2 ${pending.length ? 'warn' : ''}" href="#/godown"><span class="ico">🚚</span><b>${pending.length}</b>${L('To dispatch', 'भेजना बाकी')}</a>
+      <a class="stat c3 ${unchecked.length ? 'warn' : ''}" href="#/check"><span class="ico">✅</span><b>${unchecked.length}</b>${L('Not checked today', 'आज जाँच बाकी')}</a>
+      <a class="stat c1" href="#/stock"><span class="ico">📦</span><b>${totalBoxes}</b>${L('Boxes in godown', 'गोदाम में डिब्बे')}</a>
+      <a class="stat c6 ${low.length ? 'bad' : ''}" href="#/stock?low=1"><span class="ico">⚠️</span><b>${low.length}</b>${L('Low stock tiles', 'कम स्टॉक')}</a>
+    </div>
+
+    <div class="tiles-grid">
+      <a class="main" href="#/parchi/new"><span class="em">＋</span><span>${L('New Parchi', 'नई पर्ची')}</span></a>
+      <a href="#/import"><span class="em">📥</span>${L('Import parchis', 'पर्ची इम्पोर्ट')}<small>${L('notes / photo / Excel', 'नोट्स / फोटो / एक्सेल')}</small></a>
+      <a href="#/stock/inward?read=1"><span class="em o">📷</span>${L('Stock from photo', 'फोटो से स्टॉक')}<small>${L('factory bill / notes', 'फैक्ट्री बिल / नोट्स')}</small></a>
+      <a href="#/stock/inward"><span class="em p">🚚</span>${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
+      <a href="#/retail/new"><span class="em g">🏪</span>${L('Shop Sale', 'दुकान बिक्री')}</a>
     </div>
 
     ${low.length ? `<h3>${L('Low stock', 'कम स्टॉक')}</h3>

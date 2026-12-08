@@ -124,6 +124,7 @@ create index if not exists moves_tile_idx on stock_moves(tile_id);
 -- Table permissions for logged-in users only (people without a login get nothing).
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
 
 do $$
 declare t text;

@@ -1,6 +1,13 @@
 import * as db from '../db.js';
 import { L, T, h, num, today, fmtDate, toast, go, busy, byId, emptyState, tileLabel, tileDatalist, findTile } from '../ui.js';
 import { stockByTile, godownOf, samplesAtCounter, MOVE_LABEL } from '../calc.js';
+import { parseLines, sheetToLines, readSheet, ocrImage } from '../importer.js';
+
+const STOCK_FLAG = {
+  check: ['Code guessed, please check', 'कोड अंदाज़े से, जाँचें'],
+  unknown: ['Code not in tile list', 'कोड लिस्ट में नहीं'],
+  qty: ['Boxes missing', 'डिब्बे नहीं लिखे'],
+};
 
 // ---------- Stock list ----------
 export async function stockPage({ el, query }) {
@@ -82,6 +89,20 @@ export async function inwardPage({ el, query }) {
   el.innerHTML = `
     <h2>${L('Factory Inward', 'फैक्ट्री से माल आया')}</h2>
     ${tileDatalist(tiles)}
+    <details class="card reader" ${query.read ? 'open' : ''}>
+      <summary>📷 ${L('Fill from photo / notes / Excel', 'फोटो / नोट्स / एक्सेल से भरें')}</summary>
+      <p><small>${L('One tile per line: tile code and boxes, e.g. "GV601 24x24 40". Photo of the factory bill or a handwritten list, typed notes, or Excel.',
+        'हर लाइन में टाइल कोड और डिब्बे, जैसे "GV601 24x24 40"। फैक्ट्री बिल की फोटो, हाथ की लिस्ट, नोट्स या एक्सेल।')}</small></p>
+      <div class="import-src">
+        <label class="btn">🖼 ${L('Photo / screenshot', 'फोटो / स्क्रीनशॉट')}<input type="file" id="img" accept="image/*" hidden></label>
+        <label class="btn">📊 ${L('Excel / CSV', 'एक्सेल')}<input type="file" id="xls" accept=".xlsx,.xls,.csv,.txt" hidden></label>
+      </div>
+      <div class="progress-bar hidden" id="pb"><div></div><span></span></div>
+      <label class="form-label">${L('Or paste the text', 'या टेक्स्ट पेस्ट करें')}
+        <textarea id="txt" rows="6" placeholder="GV601 40&#10;FL-401 2x2 - 25 box&#10;MT1201 12"></textarea></label>
+      <button type="button" class="btn primary big" id="read">${L('Read into the list below', 'नीचे लिस्ट में भरें')} ↓</button>
+      <div id="unread"></div>
+    </details>
     <form class="card form" id="f" autocomplete="off">
       <div class="grid2">
         <label>${L('Date', 'तारीख')}<input name="date" type="date" value="${today()}" required></label>
@@ -92,22 +113,72 @@ export async function inwardPage({ el, query }) {
       <button class="btn primary big">${L('Add to godown', 'गोदाम में जोड़ें')}</button>
     </form>`;
   const rowsEl = el.querySelector('#rows');
-  const addRow = (code = '') => {
-    const r = document.createElement('div');
-    r.className = 'item-row simple';
-    r.innerHTML = `<input class="code" list="tiles-dl" placeholder="${T('Tile code', 'टाइल कोड')}" value="${h(code)}">
-      <input class="qty" type="number" inputmode="numeric" min="1" placeholder="${T('Boxes', 'डिब्बे')}">
-      <small class="info"></small>`;
-    rowsEl.appendChild(r);
+  const refreshRow = r => {
+    const code = r.querySelector('.code').value, t = findTile(tiles, code), info = r.querySelector('.info');
+    info.textContent = t ? `${t.size} ${t.name}` : (code ? T('Unknown code', 'कोड नहीं मिला') : '');
+    info.classList.toggle('bad-text', !!code && !t);
   };
-  rowsEl.addEventListener('input', e => {
-    const r = e.target.closest('.item-row');
-    const t = findTile(tiles, r.querySelector('.code').value);
-    r.querySelector('.info').textContent = t ? `${t.size} ${t.name}` : (r.querySelector('.code').value ? T('Unknown code', 'कोड नहीं मिला') : '');
-  });
+  const addRow = (code = '', qty = '', flag = '', raw = '') => {
+    const r = document.createElement('div');
+    r.className = 'item-row simple' + (flag ? ' flag' : '');
+    r.innerHTML = `<input class="code" list="tiles-dl" placeholder="${T('Tile code', 'टाइल कोड')}" value="${h(code)}">
+      <input class="qty" type="number" inputmode="numeric" min="1" placeholder="${T('Boxes', 'डिब्बे')}" value="${h(qty)}">
+      <small class="info"></small>
+      ${raw ? `<small class="raw">“${h(raw)}”${flag ? ` · <b>${L(...STOCK_FLAG[flag])}</b>` : ''}</small>` : ''}`;
+    rowsEl.appendChild(r);
+    refreshRow(r);
+  };
+  rowsEl.addEventListener('input', e => refreshRow(e.target.closest('.item-row')));
   addRow(query.tile || ''); addRow(); addRow();
   el.querySelector('#add').onclick = () => addRow();
   const f = el.querySelector('#f');
+
+  // ----- fill the rows from a photo / notes / Excel -----
+  const txt = el.querySelector('#txt'), pb = el.querySelector('#pb');
+  const progress = (p, label) => {
+    pb.classList.remove('hidden');
+    pb.querySelector('div').style.width = Math.round(p * 100) + '%';
+    pb.querySelector('span').textContent = label;
+  };
+  const read = () => {
+    if (!txt.value.trim()) return toast(T('Nothing to read', 'पढ़ने को कुछ नहीं'), true);
+    const { groups, unread } = parseLines(txt.value.split(/\r?\n/), tiles, []);
+    const items = groups.flatMap(g => g.items);
+    // keep rows the user already filled, drop the empty ones
+    [...rowsEl.children].forEach(r => { if (!r.querySelector('.code').value.trim() && !r.querySelector('.qty').value) r.remove(); });
+    items.forEach(it => addRow(it.code, it.qty, it.flag, it.raw));
+    const head = groups.find(g => g.counterText);
+    if (head && !f.note.value) f.note.value = head.counterText;
+    const dated = groups.find(g => g.date && g.date !== today());
+    if (dated) f.date.value = dated.date;
+    el.querySelector('#unread').innerHTML = unread.length ? `<div class="card unread">
+      <b>${L("Couldn't read these lines", 'ये लाइनें समझ नहीं आईं')}</b>
+      <ul>${unread.map(u => `<li>${h(u)}</li>`).join('')}</ul></div>` : '';
+    if (!items.length) return toast(T('No tile codes found', 'कोई टाइल कोड नहीं मिला'), true);
+    toast(`${items.length} ${T('lines filled. Check them, then tap Add to godown.', 'लाइनें भरीं, जाँचकर "गोदाम में जोड़ें" दबाएँ')}`);
+    f.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+  el.querySelector('#read').onclick = read;
+  el.querySelector('#img').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try {
+      txt.value = (await ocrImage(file, (p, stage) => progress(p, stage === 'reading'
+        ? T('Reading picture…', 'फोटो पढ़ रहे हैं…') + ' ' + Math.round(p * 100) + '%'
+        : T('Preparing… (first time takes longer)', 'तैयारी… (पहली बार ज़्यादा समय)')))).trim();
+      pb.classList.add('hidden');
+      read();
+    } catch (err) {
+      pb.classList.add('hidden');
+      toast(T('Could not read the picture: ', 'फोटो नहीं पढ़ी: ') + (err.message || err), true);
+    }
+  };
+  el.querySelector('#xls').onchange = async e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    try { txt.value = sheetToLines(await readSheet(file)).join('\n'); read(); }
+    catch (err) { toast(T('Could not open the file: ', 'फ़ाइल नहीं खुली: ') + (err.message || err), true); }
+  };
   f.onsubmit = e => {
     e.preventDefault();
     busy(f.querySelector('.primary'), async () => {

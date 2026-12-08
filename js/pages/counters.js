@@ -1,6 +1,6 @@
 import * as db from '../db.js';
 import { CONFIG } from '../config.js';
-import { L, T, h, money, num, today, fmtDate, toast, go, busy, ask, byId, sum, emptyState, tileLabel, waLink } from '../ui.js';
+import { L, T, h, money, num, today, fmtDate, toast, go, busy, ask, byId, sum, emptyState, tileLabel, waLink, allSizes } from '../ui.js';
 import { counterMoney, samplesAtCounter } from '../calc.js';
 import { parchiRow, itemLine } from './parchi.js';
 
@@ -182,23 +182,41 @@ export async function ratesPage({ el, id }) {
   if (!c) { el.innerHTML = emptyState('Counter not found', 'काउंटर नहीं मिला'); return; }
   const mine = Object.fromEntries(counter_rates.filter(r => r.counter_id === id).map(r => [r.tile_id, r]));
   const sorted = tiles.slice().sort((a, b) => a.code.localeCompare(b.code));
-  el.innerHTML = `
-    <h2>${L('Rates', 'रेट')}: ${h(c.name)}</h2>
-    <p><small>${L('Rate per box for this counter. Leave empty to use the default rate (shown in grey).', 'इस काउंटर का प्रति डिब्बा रेट। खाली = सामान्य रेट।')}</small></p>
-    <input type="search" id="q" placeholder="${T('Search code', 'कोड खोजें')}">
-    <form id="f">
-      <div class="list" id="rl">${sorted.map(t => `
+  const sizes = allSizes(tiles).filter(s => tiles.some(t => t.size === s));
+  if (tiles.some(t => !t.size)) sizes.push('');
+  const tileRow = t => `
         <label class="row" data-code="${h(t.code.toLowerCase())} ${h(t.size.toLowerCase())}">
-          <span><b>${h(t.code)}</b> <small>${h(t.size)}</small></span>
+          <span><b>${h(t.code)}</b> <small>${h(t.name)}</small></span>
           <input class="rate-in" type="number" inputmode="decimal" min="0" data-tile="${t.id}"
             value="${mine[t.id] ? mine[t.id].rate : ''}" placeholder="${num(t.default_rate) || ''}">
-        </label>`).join('') || emptyState('Add tiles first', 'पहले टाइल जोड़ें')}</div>
+        </label>`;
+  el.innerHTML = `
+    <h2>${L('Rates', 'रेट')}: ${h(c.name)}</h2>
+    <p><small>${L('Rate per box for this counter, tile by tile. Leave empty to use the default rate (shown in grey). To give every tile of one size the same rate, type it in that size\'s yellow box.',
+      'इस काउंटर का हर टाइल का प्रति डिब्बा रेट। खाली = सामान्य रेट। एक साइज़ की सब टाइलों का एक रेट: पीले डिब्बे में लिखें।')}</small></p>
+    <input type="search" id="q" placeholder="${T('Search code', 'कोड खोजें')}">
+    <form id="f">
+      ${sizes.map(s => `
+      <div class="list size-group" data-size="${h(s)}">
+        <div class="row size-head">
+          <span><b>${s ? h(s) : T('No size', 'बिना साइज़')}</b></span>
+          <input class="size-fill" type="number" inputmode="decimal" min="0" placeholder="${T('All', 'सब')}">
+        </div>
+        ${sorted.filter(t => t.size === s).map(tileRow).join('')}
+      </div>`).join('') || emptyState('Add tiles first', 'पहले टाइल जोड़ें')}
       <button class="btn primary big sticky-save">${L('Save rates', 'रेट सेव करें')}</button>
     </form>`;
   el.querySelector('#q').oninput = e => {
     const q = e.target.value.toLowerCase();
-    el.querySelectorAll('#rl .row').forEach(r => r.classList.toggle('hidden', !r.dataset.code.includes(q)));
+    el.querySelectorAll('.size-group').forEach(g => {
+      let any = false;
+      g.querySelectorAll('label.row').forEach(r => { const hit = r.dataset.code.includes(q); r.classList.toggle('hidden', !hit); any ||= hit; });
+      g.classList.toggle('hidden', !any);
+    });
   };
+  el.querySelectorAll('.size-fill').forEach(inp => inp.oninput = () => {
+    inp.closest('.size-group').querySelectorAll('.rate-in').forEach(r => { r.value = inp.value; });
+  });
   const f = el.querySelector('#f');
   f.onsubmit = e => {
     e.preventDefault();

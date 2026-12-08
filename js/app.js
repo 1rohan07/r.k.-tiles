@@ -76,7 +76,14 @@ async function render() {
     await m.fn({ ...m.params, query: query(), el });
   } catch (e) {
     console.error(e);
-    el.innerHTML = `<div class="card error">${L('Could not load', 'लोड नहीं हुआ')}<br><small>${h(e.message || e)}</small></div>`;
+    const msg = String(e.message || e);
+    const hint = /permission denied/i.test(msg)
+      ? `<p>${L('Database permissions are missing. In Supabase → SQL Editor, run the 3 "grant" lines from README.md → Troubleshooting, then refresh.',
+          'डेटाबेस की अनुमति नहीं है। Supabase → SQL Editor में README की 3 "grant" लाइनें चलाएँ, फिर रिफ्रेश करें।')}</p>`
+      : /failed to fetch|network/i.test(msg)
+        ? `<p>${L('No internet connection. Check the network and refresh.', 'इंटरनेट नहीं है। नेटवर्क देखकर रिफ्रेश करें।')}</p>`
+        : '';
+    el.innerHTML = `<div class="card error">${L('Could not load', 'लोड नहीं हुआ')}<br><small>${h(msg)}</small>${hint}</div>`;
   }
   if (seq !== renderSeq) return; // a newer render started meanwhile
   main().replaceChildren(el);

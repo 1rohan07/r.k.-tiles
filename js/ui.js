@@ -74,6 +74,14 @@ export function emptyState(en, hi) {
   return `<div class="empty">${L(en, hi)}</div>`;
 }
 
+// Tile sizes offered in the size picker (others can still be typed).
+export const SIZES = ['24x24', '2x4', '12x18', '2x2'];
+export const normSize = s => String(s || '').trim().replace(/\s*[xX×*]\s*/g, 'x');
+export function allSizes(tiles) {
+  const seen = new Set(SIZES);
+  return [...SIZES, ...[...new Set(tiles.map(t => t.size).filter(s => s && !seen.has(s)))].sort()];
+}
+
 export function tileLabel(t) {
   if (!t) return '?';
   return `${t.code}${t.size ? ' · ' + t.size : ''}`;

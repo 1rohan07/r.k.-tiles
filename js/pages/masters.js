@@ -1,5 +1,5 @@
 import * as db from '../db.js';
-import { L, T, h, num, today, addDays, toast, go, busy, ask, emptyState } from '../ui.js';
+import { L, T, h, num, today, addDays, toast, go, busy, ask, emptyState, allSizes, normSize } from '../ui.js';
 
 // ---------- More menu ----------
 export async function morePage({ el }) {
@@ -9,6 +9,7 @@ export async function morePage({ el }) {
       <a href="#/import">📥 ${L('Import parchis (notes / photo / Excel)', 'पर्ची इम्पोर्ट')}</a>
       <a href="#/stock">📦 ${L('Stock List', 'स्टॉक लिस्ट')}</a>
       <a href="#/stock/inward">🚚 ${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
+      <a href="#/stock/inward?read=1">📷 ${L('Stock from photo / notes', 'फोटो / नोट्स से स्टॉक')}</a>
       <a href="#/stock/samples">🧱 ${L('Give / return samples', 'सैंपल दें / वापस')}</a>
       <a href="#/retail/new">🏪 ${L('Shop Sale (retail)', 'दुकान बिक्री')}</a>
       <a href="#/suppliers">🤝 ${L('Suppliers (nearby wholesalers)', 'सप्लायर')}</a>
@@ -48,7 +49,7 @@ export async function tilesPage({ el }) {
     <details class="card">
       <summary>${L('Add many tiles at once', 'एक साथ कई टाइल जोड़ें')}</summary>
       <p><small>${L('One tile per line: code, size, name, default rate', 'हर लाइन: कोड, साइज़, नाम, रेट')}<br>
-        e.g. <code>GV-601, 600x600, Glossy White, 520</code></small></p>
+        e.g. <code>GV-601, 24x24, Glossy White, 520</code></small></p>
       <textarea id="bulk" rows="6"></textarea>
       <button class="btn primary" id="bulkSave">${L('Add all', 'सब जोड़ें')}</button>
     </details>`;
@@ -60,7 +61,7 @@ export async function tilesPage({ el }) {
       if (!code) continue;
       if (existing.has(code.toLowerCase())) { skipped.push(code); continue; }
       existing.add(code.toLowerCase());
-      rows.push({ code, size, name, default_rate: num(rate) });
+      rows.push({ code, size: normSize(size), name, default_rate: num(rate) });
     }
     await db.insert('tiles', rows);
     toast(`${rows.length} ${T('added', 'जोड़े')}${skipped.length ? ` · ${skipped.length} ${T('already existed', 'पहले से थे')}` : ''}`);
@@ -76,7 +77,12 @@ export async function tileFormPage({ el, id }) {
     <form class="card form" id="f" autocomplete="off">
       <label>${L('Tile code', 'टाइल कोड')}<input name="code" required value="${h(t.code || '')}"></label>
       <div class="grid2">
-        <label>${L('Size', 'साइज़')}<input name="size" placeholder="600x600" value="${h(t.size || '')}"></label>
+        <label>${L('Size', 'साइज़')}<select name="sizePick">
+          <option value="">—</option>
+          ${allSizes(tiles).map(s => `<option ${s === t.size ? 'selected' : ''}>${h(s)}</option>`).join('')}
+          <option value="__other">${T('Other…', 'दूसरा…')}</option>
+        </select>
+        <input name="size" class="hidden" placeholder="e.g. 16x16" value="${h(t.size || '')}"></label>
         <label>${L('Name / finish', 'नाम')}<input name="name" value="${h(t.name || '')}"></label>
         <label>${L('Default rate / box ₹', 'सामान्य रेट ₹')}<input name="default_rate" type="number" inputmode="decimal" min="0" value="${t.default_rate ?? ''}"></label>
         <label>${L('Warn below (boxes)', 'कम स्टॉक चेतावनी')}<input name="low_stock" type="number" inputmode="numeric" min="0" value="${t.low_stock ?? ''}"></label>
@@ -84,10 +90,15 @@ export async function tileFormPage({ el, id }) {
       <button class="btn primary big">${L('Save', 'सेव करें')}</button>
     </form>`;
   const f = el.querySelector('#f');
+  f.sizePick.onchange = () => {
+    const other = f.sizePick.value === '__other';
+    f.size.classList.toggle('hidden', !other);
+    if (other) { f.size.value = ''; f.size.focus(); } else f.size.value = f.sizePick.value;
+  };
   f.onsubmit = e => {
     e.preventDefault();
     busy(f.querySelector('button'), async () => {
-      const row = { code: f.code.value.trim(), size: f.size.value.trim(), name: f.name.value.trim(), default_rate: num(f.default_rate.value), low_stock: num(f.low_stock.value) };
+      const row = { code: f.code.value.trim(), size: normSize(f.size.value), name: f.name.value.trim(), default_rate: num(f.default_rate.value), low_stock: num(f.low_stock.value) };
       if (tiles.some(x => x.code.toLowerCase() === row.code.toLowerCase() && x.id !== id)) return toast(T('This code already exists', 'यह कोड पहले से है'), true);
       if (id) await db.update('tiles', id, row); else await db.insert('tiles', row);
       toast(T('Saved', 'सेव हो गया') + ' ✓');
@@ -151,9 +162,9 @@ export function sampleData() {
   const now = new Date().toISOString();
   const d0 = today();
   const tiles = [
-    ['GV-601', '600x600', 'Glossy White', 520, 20], ['GV-602', '600x600', 'Ivory Marble', 540, 20],
-    ['MT-1201', '600x1200', 'Matt Grey', 980, 10], ['WL-301', '300x450', 'Wall Blue', 380, 15],
-    ['FL-401', '400x400', 'Floor Brown', 300, 25], ['PT-801', '800x800', 'Satvario', 1150, 8],
+    ['GV-601', '24x24', 'Glossy White', 520, 20], ['GV-602', '24x24', 'Ivory Marble', 540, 20],
+    ['MT-1201', '2x4', 'Matt Grey', 980, 10], ['WL-301', '12x18', 'Wall Blue', 380, 15],
+    ['FL-401', '2x2', 'Floor Brown', 300, 25], ['PT-801', '2x2', 'Satvario', 1150, 8],
   ].map(([code, size, name, default_rate, low_stock]) => ({ id: id('t'), code, size, name, default_rate, low_stock, created_at: now }));
   const counters = [
     ['Sharma Tiles', 'Sadar Bazar', '9800000001'], ['Gupta Sanitary', 'Station Road', '9800000002'], ['New Balaji Traders', 'Ring Road', '9800000003'],

@@ -55,6 +55,7 @@ function cleanLine(raw) {
   return String(raw || '')
     .replace(/^\s*(?:[-*•·>]+|\d{1,2}[.)])\s+/, '')          // bullets / "1." numbering
     .replace(/\b\d{3,4}\s*[xX×*]\s*\d{3,4}\b/g, ' ')          // sizes like 600x600
+    .replace(/(^|\s)(?:24\s*[xX×*]\s*24|12\s*[xX×*]\s*18|2\s*[xX×*]\s*[24])(?=\s|$)/g, ' ') // 24x24, 12x18, 2x4, 2x2
     .replace(/[×*]/g, ' ')                                     // GV601×10
     .replace(/(\d)[xX](\d)/g, '$1 $2')                          // 601x10
     .replace(/[=,;:@]+/g, ' ')
