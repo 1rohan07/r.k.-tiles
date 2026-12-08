@@ -77,6 +77,15 @@ MT1201 8
   and lines it could not understand are listed in red.
 - Photo reading needs internet the first time it's used on a phone (it downloads about 5 MB).
 
+## Troubleshooting
+**"permission denied for table …"**: the logged-in user has no table permissions. In Supabase, go to **SQL Editor → New query**, run the lines below, then refresh the app:
+```sql
+grant usage on schema public to authenticated;
+grant select, insert, update, delete on all tables in schema public to authenticated;
+alter default privileges in schema public grant select, insert, update, delete on tables to authenticated;
+```
+(These lines are already included in `schema.sql`, so a new setup won't hit this.)
+
 ## Good to know
 - **Dispatch is what moves stock.** A parchi that is entered but not dispatched does not reduce stock yet.
 - A parchi can be **edited or deleted only before dispatch**. After dispatch, use **Undo dispatch** first.
