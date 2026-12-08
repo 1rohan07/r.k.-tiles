@@ -11,7 +11,7 @@ export async function countersPage({ el }) {
     .sort((a, b) => (a.c.is_own_shop - b.c.is_own_shop) || (b.m.due - a.m.due));
   const total = sum(list.filter(x => !x.c.is_own_shop), x => x.m.due);
   el.innerHTML = `
-    <div class="row-head"><h2>${L('Counters', 'काउंटर')}</h2>
+    <div class="row-head"><h2>${L('Dealers', 'डीलर')}</h2>
       <a class="btn primary" href="#/counter/new">＋ ${L('Add', 'जोड़ें')}</a></div>
     <div class="card stat-line">${L('Total due', 'कुल बकाया')}: <b>${money(total)}</b></div>
     <div class="list">${list.map(({ c, m }) => `
@@ -19,14 +19,14 @@ export async function countersPage({ el }) {
         <span><b>${h(c.name)}</b> ${c.is_own_shop ? `<small class="tag">${T('own shop', 'अपनी दुकान')}</small>` : ''}<br><small>${h(c.area)}</small></span>
         <span class="right"><b class="${m.due > 0 ? 'due' : ''}">${money(m.due)}</b>
           ${m.unbilled && !c.is_own_shop ? `<br><small>${T('unbilled', 'बिल बाकी')} ${money(m.unbilled)}</small>` : ''}</span>
-      </a>`).join('') || emptyState('No counters yet', 'अभी कोई काउंटर नहीं')}</div>`;
+      </a>`).join('') || emptyState('No dealers yet', 'अभी कोई डीलर नहीं')}</div>`;
 }
 
 // ---------- One counter ----------
 export async function counterPage({ el, id }) {
   const d = await db.load('counters', 'parchis', 'payments', 'statements', 'stock_moves', 'tiles');
   const c = d.counters.find(x => x.id === id);
-  if (!c) { el.innerHTML = emptyState('Counter not found', 'काउंटर नहीं मिला'); return; }
+  if (!c) { el.innerHTML = emptyState('Dealer not found', 'डीलर नहीं मिला'); return; }
   const m = counterMoney(id, d.parchis, d.payments);
   const C = byId(d.counters), T_ = byId(d.tiles);
   const unbilled = d.parchis.filter(p => p.counter_id === id && !p.statement_id).sort((a, b) => b.date.localeCompare(a.date));
@@ -44,21 +44,21 @@ export async function counterPage({ el, id }) {
       </div>
     </div>
     <div class="actions">
-      <a class="btn primary" href="#/${c.is_own_shop ? 'retail/new' : 'parchi/new?counter=' + id}">＋ ${L('Parchi', 'पर्ची')}</a>
+      <a class="btn primary" href="#/${c.is_own_shop ? 'retail/new' : 'parchi/new?counter=' + id}">＋ ${L('Sale', 'बिक्री')}</a>
       <a class="btn" href="#/counter/${id}/pay">₹ ${L('Payment received', 'पैसा मिला')}</a>
       <a class="btn" href="#/counter/${id}/rates">${L('Rates', 'रेट')}</a>
     </div>
 
     ${!c.is_own_shop ? `<div class="card">
       <h3>${L('Make weekly statement', 'हफ्ते का स्टेटमेंट बनाएँ')}</h3>
-      <div class="inline"><label class="mini">${L('Parchis up to', 'इस तारीख तक')}<input type="date" id="to" value="${today()}"></label>
+      <div class="inline"><label class="mini">${L('Sales up to', 'इस तारीख तक')}<input type="date" id="to" value="${today()}"></label>
       <button class="btn primary" id="mk">${L('Make', 'बनाएँ')}</button></div>
     </div>` : ''}
 
-    <h3>${L('Unbilled parchis', 'बिना स्टेटमेंट की पर्ची')} (${unbilled.length})</h3>
+    <h3>${L('Unbilled sales', 'बिना स्टेटमेंट की बिक्री')} (${unbilled.length})</h3>
     <div class="list">${unbilled.map(p => parchiRow(p, C)).join('') || emptyState('None', 'कोई नहीं')}</div>
 
-    ${samples.size ? `<h3>${L('Sample boxes at this counter', 'यहाँ रखे सैंपल')}</h3>
+    ${samples.size ? `<h3>${L('Sample boxes at this dealer', 'यहाँ रखे सैंपल')}</h3>
       <div class="list">${[...samples].map(([tid, q]) => `<div class="row"><span>${h(tileLabel(T_[tid]))}</span><b>${q}</b></div>`).join('')}</div>` : ''}
     ${!c.is_own_shop ? `<a class="btn" href="#/stock/samples?counter=${id}">${L('Give / return samples', 'सैंपल दें / वापस')}</a>` : ''}
 
@@ -74,7 +74,7 @@ export async function counterPage({ el, id }) {
   el.querySelector('#mk')?.addEventListener('click', e => busy(e.currentTarget, async () => {
     const to = el.querySelector('#to').value;
     const ps = unbilled.filter(p => p.date <= to);
-    if (!ps.length) return toast(T('No unbilled parchis up to this date', 'इस तारीख तक कोई पर्ची नहीं'), true);
+    if (!ps.length) return toast(T('No unbilled sales up to this date', 'इस तारीख तक कोई बिक्री नहीं'), true);
     const [st] = await db.insert('statements', {
       counter_id: id, to_date: to, total: sum(ps, 'total'), prev_balance: m.billedDue, created_by: db.who(),
     });
@@ -115,13 +115,13 @@ export async function statementPage({ el, id }) {
       <div class="row-head"><h2>${h(CONFIG.BUSINESS_NAME)}</h2><small>${fmtDate(s.created_at)}</small></div>
       <p><b>${h(c.name)}</b> ${h(c.area)}<br>${L('Statement up to', 'स्टेटमेंट तक')} <b>${fmtDate(s.to_date)}</b></p>
       <table>
-        <thead><tr><th>${L('Date', 'तारीख')}</th><th>${L('Parchi', 'पर्ची')}</th><th>${L('Items', 'माल')}</th><th class="r">${L('Amount', 'रकम')}</th></tr></thead>
+        <thead><tr><th>${L('Date', 'तारीख')}</th><th>${L('Sale', 'बिक्री')}</th><th>${L('Items', 'माल')}</th><th class="r">${L('Amount', 'रकम')}</th></tr></thead>
         <tbody>${ps.map(p => `<tr>
           <td>${fmtDate(p.date)}</td><td>${h(p.parchi_no)}</td>
           <td>${d.parchi_items.filter(i => i.parchi_id === p.id).map(i => `<div class="st-item">${itemLine(i, T_, S_)}</div>`).join('')}</td>
           <td class="r">${money(p.total)}</td></tr>`).join('')}</tbody>
         <tfoot>
-          <tr><td colspan="3">${L('This statement', 'यह स्टेटमेंट')} (${ps.length} ${T('parchis', 'पर्ची')})</td><td class="r">${money(s.total)}</td></tr>
+          <tr><td colspan="3">${L('This statement', 'यह स्टेटमेंट')} (${ps.length} ${T('sales', 'बिक्री')})</td><td class="r">${money(s.total)}</td></tr>
           <tr><td colspan="3">${L('Previous balance', 'पिछला बकाया')}</td><td class="r">${money(s.prev_balance)}</td></tr>
           <tr class="grand"><td colspan="3">${L('Total due', 'कुल बकाया')}</td><td class="r">${money(dueOnStatement)}</td></tr>
         </tfoot>
@@ -137,7 +137,7 @@ export async function statementPage({ el, id }) {
   el.querySelector('#print').onclick = () => { try { window.print(); } catch { toast(T('Printing is not available here', 'यहाँ प्रिंट नहीं हो सकता'), true); } };
   el.querySelector('#del').onclick = async e => {
     const btn = e.currentTarget;
-    if (!(await ask(T('Remove this statement? Its parchis go back to unbilled.', 'स्टेटमेंट हटाएँ? पर्ची वापस बिल-बाकी में जाएँगी।')))) return;
+    if (!(await ask(T('Remove this statement? Its sales go back to unbilled.', 'स्टेटमेंट हटाएँ? बिक्री वापस बिल-बाकी में जाएँगी।')))) return;
     busy(btn, async () => {
       for (const p of ps) await db.update('parchis', p.id, { statement_id: null });
       await db.remove('statements', id);
@@ -150,7 +150,7 @@ export async function statementPage({ el, id }) {
 export async function paymentPage({ el, id }) {
   const { counters, parchis, payments } = await db.load('counters', 'parchis', 'payments');
   const c = counters.find(x => x.id === id);
-  if (!c) { el.innerHTML = emptyState('Counter not found', 'काउंटर नहीं मिला'); return; }
+  if (!c) { el.innerHTML = emptyState('Dealer not found', 'डीलर नहीं मिला'); return; }
   const m = counterMoney(id, parchis, payments);
   el.innerHTML = `
     <h2>${L('Payment received', 'पैसा मिला')}</h2>
@@ -179,7 +179,7 @@ export async function paymentPage({ el, id }) {
 export async function ratesPage({ el, id }) {
   const { counters, tiles, counter_rates } = await db.load('counters', 'tiles', 'counter_rates');
   const c = counters.find(x => x.id === id);
-  if (!c) { el.innerHTML = emptyState('Counter not found', 'काउंटर नहीं मिला'); return; }
+  if (!c) { el.innerHTML = emptyState('Dealer not found', 'डीलर नहीं मिला'); return; }
   const mine = Object.fromEntries(counter_rates.filter(r => r.counter_id === id).map(r => [r.tile_id, r]));
   const sorted = tiles.slice().sort((a, b) => a.code.localeCompare(b.code));
   const sizes = allSizes(tiles).filter(s => tiles.some(t => t.size === s));
@@ -192,8 +192,8 @@ export async function ratesPage({ el, id }) {
         </label>`;
   el.innerHTML = `
     <h2>${L('Rates', 'रेट')}: ${h(c.name)}</h2>
-    <p><small>${L('Rate per box for this counter, tile by tile. Leave empty to use the default rate (shown in grey). To give every tile of one size the same rate, type it in that size\'s yellow box.',
-      'इस काउंटर का हर टाइल का प्रति डिब्बा रेट। खाली = सामान्य रेट। एक साइज़ की सब टाइलों का एक रेट: पीले डिब्बे में लिखें।')}</small></p>
+    <p><small>${L('Rate per box for this dealer, tile by tile. Leave empty to use the default rate (shown in grey). To give every tile of one size the same rate, type it in that size\'s yellow box.',
+      'इस डीलर का हर टाइल का प्रति डिब्बा रेट। खाली = सामान्य रेट। एक साइज़ की सब टाइलों का एक रेट: पीले डिब्बे में लिखें।')}</small></p>
     <input type="search" id="q" placeholder="${T('Search code', 'कोड खोजें')}">
     <form id="f">
       ${sizes.map(s => `

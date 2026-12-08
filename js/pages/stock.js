@@ -33,12 +33,12 @@ export async function stockPage({ el, query }) {
       <label class="check"><input type="checkbox" id="low" ${query.low ? 'checked' : ''}> ${L('Low only', 'सिर्फ कम')}</label>
     </div>
     <div class="list stock-list">
-      <div class="row head"><span>${L('Tile', 'टाइल')}</span><span class="nums3"><span>${L('Godown', 'गोदाम')}</span><span>${L('Samples out', 'सैंपल बाहर')}</span></span></div>
+      <div class="row head"><span>${L('Tile', 'टाइल')}</span><span class="nums3"><span>${L('Warehouse', 'गोदाम')}</span><span>${L('Samples out', 'सैंपल बाहर')}</span></span></div>
       ${rows.map(r => `<a class="row ${r.low ? 'low' : ''}" href="#/tile/${r.t.id}" data-q="${h((r.t.code + ' ' + r.t.name).toLowerCase())}" data-size="${h(r.t.size)}" data-low="${r.low ? 1 : ''}">
         <span><b>${h(r.t.code)}</b> <small>${h(r.t.size)} ${h(r.t.name)}</small></span>
         <span class="nums3"><b>${r.godown}</b><span>${r.samplesOut || ''}</span></span></a>`).join('') || emptyState('No tiles yet. Add your tile codes first.', 'अभी कोई टाइल नहीं')}
     </div>
-    <div class="total">${L('Total boxes in godown', 'गोदाम में कुल डिब्बे')}: <b>${totalBoxes}</b></div>`;
+    <div class="total">${L('Total boxes in warehouse', 'गोदाम में कुल डिब्बे')}: <b>${totalBoxes}</b></div>`;
   const apply = () => {
     const q = el.querySelector('#q').value.toLowerCase(), sz = el.querySelector('#size').value, lowOnly = el.querySelector('#low').checked;
     el.querySelectorAll('.stock-list a.row').forEach(r => r.classList.toggle('hidden',
@@ -62,7 +62,7 @@ export async function tilePage({ el, id }) {
       <div class="row-head"><h2>${h(t.code)}</h2><a href="#/tile/${id}/edit">${L('Edit', 'बदलें')}</a></div>
       <p>${h(t.size)} ${h(t.name)} · ${L('Default rate', 'सामान्य रेट')} ₹${num(t.default_rate)}</p>
       <div class="grid2">
-        <div class="stat ${s.godown < (t.low_stock || 0) ? 'bad' : ''}"><b>${s.godown}</b>${L('Boxes in godown', 'गोदाम में डिब्बे')}</div>
+        <div class="stat ${s.godown < (t.low_stock || 0) ? 'bad' : ''}"><b>${s.godown}</b>${L('Boxes in warehouse', 'गोदाम में डिब्बे')}</div>
         <div class="stat"><b>${s.samplesOut}</b>${L('Sample boxes out', 'सैंपल बाहर')}</div>
       </div>
     </div>
@@ -70,7 +70,7 @@ export async function tilePage({ el, id }) {
       <a class="btn primary" href="#/stock/inward?tile=${encodeURIComponent(t.code)}">${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
       <a class="btn" href="#/stock/adjust?tile=${encodeURIComponent(t.code)}">${L('Correction', 'सुधार')}</a>
     </div>
-    ${atCounters.length ? `<h3>${L('Samples at counters', 'काउंटर पर सैंपल')}</h3><div class="list">${atCounters.map(([c, q]) =>
+    ${atCounters.length ? `<h3>${L('Samples at dealers', 'डीलर पर सैंपल')}</h3><div class="list">${atCounters.map(([c, q]) =>
       `<a class="row" href="#/counter/${c.id}"><span>${h(c.name)}</span><b>${q}</b></a>`).join('')}</div>` : ''}
     <h3>${L('History', 'हिसाब')}</h3>
     <div class="list">${moves.map(m => `
@@ -110,7 +110,7 @@ export async function inwardPage({ el, query }) {
       </div>
       <div id="rows"></div>
       <button type="button" class="btn" id="add">＋ ${L('Add tile', 'टाइल जोड़ें')}</button>
-      <button class="btn primary big">${L('Add to godown', 'गोदाम में जोड़ें')}</button>
+      <button class="btn primary big">${L('Add to warehouse', 'गोदाम में जोड़ें')}</button>
     </form>`;
   const rowsEl = el.querySelector('#rows');
   const refreshRow = r => {
@@ -155,7 +155,7 @@ export async function inwardPage({ el, query }) {
       <b>${L("Couldn't read these lines", 'ये लाइनें समझ नहीं आईं')}</b>
       <ul>${unread.map(u => `<li>${h(u)}</li>`).join('')}</ul></div>` : '';
     if (!items.length) return toast(T('No tile codes found', 'कोई टाइल कोड नहीं मिला'), true);
-    toast(`${items.length} ${T('lines filled. Check them, then tap Add to godown.', 'लाइनें भरीं, जाँचकर "गोदाम में जोड़ें" दबाएँ')}`);
+    toast(`${items.length} ${T('lines filled. Check them, then tap Add to warehouse.', 'लाइनें भरीं, जाँचकर "गोदाम में जोड़ें" दबाएँ')}`);
     f.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   el.querySelector('#read').onclick = read;
@@ -193,7 +193,7 @@ export async function inwardPage({ el, query }) {
       }
       if (!moves.length) return toast(T('Add at least one tile', 'कम से कम एक टाइल जोड़ें'), true);
       await db.insert('stock_moves', moves);
-      toast(T('Added to godown', 'गोदाम में जुड़ गया') + ' ✓');
+      toast(T('Added to warehouse', 'गोदाम में जुड़ गया') + ' ✓');
       go('stock');
     });
   };
@@ -207,7 +207,7 @@ export async function samplesPage({ el, query }) {
     <h2>${L('Sample boxes', 'सैंपल डिब्बे')}</h2>
     ${tileDatalist(tiles)}
     <form class="card form" id="f" autocomplete="off">
-      <label>${L('Counter', 'काउंटर')}<select name="counter" required><option value="">—</option>
+      <label>${L('Dealer', 'डीलर')}<select name="counter" required><option value="">—</option>
         ${list.map(c => `<option value="${c.id}" ${c.id === query.counter ? 'selected' : ''}>${h(c.name)}</option>`).join('')}</select></label>
       <div class="grid2">
         <label>${L('Tile code', 'टाइल कोड')}<input name="code" list="tiles-dl" required></label>
@@ -224,7 +224,7 @@ export async function samplesPage({ el, query }) {
     const t = findTile(tiles, f.code.value);
     const at = f.counter.value && t ? (samplesAtCounter(stock_moves, f.counter.value).get(t.id) || 0) : null;
     el.querySelector('#info small').innerHTML = t
-      ? `${h(t.size)} · ${T('Godown', 'गोदाम')}: ${godownOf(stockByTile(stock_moves), t.id)}${at !== null ? ` · ${T('At this counter', 'इस काउंटर पर')}: ${at}` : ''}`
+      ? `${h(t.size)} · ${T('Warehouse', 'गोदाम')}: ${godownOf(stockByTile(stock_moves), t.id)}${at !== null ? ` · ${T('At this dealer', 'इस डीलर पर')}: ${at}` : ''}`
       : '';
   };
   f.addEventListener('input', info);
@@ -248,7 +248,7 @@ export async function adjustPage({ el, query }) {
   const stock = stockByTile(stock_moves);
   el.innerHTML = `
     <h2>${L('Stock correction', 'स्टॉक सुधार')}</h2>
-    <p><small>${L('Count the boxes in the godown and enter the real number. The app records the difference.', 'गोदाम में गिनकर असली संख्या भरें।')}</small></p>
+    <p><small>${L('Count the boxes in the warehouse and enter the real number. The app records the difference.', 'गोदाम में गिनकर असली संख्या भरें।')}</small></p>
     ${tileDatalist(tiles)}
     <form class="card form" id="f" autocomplete="off">
       <label>${L('Tile code', 'टाइल कोड')}<input name="code" list="tiles-dl" required value="${h(query.tile || '')}"></label>

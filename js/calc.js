@@ -50,7 +50,7 @@ export function rateFor(counterId, tile, rates) {
 
 export const MOVE_LABEL = {
   factory_in: ['Factory inward', 'फैक्ट्री से आया'],
-  parchi_out: ['Parchi dispatch', 'पर्ची से गया'],
+  parchi_out: ['Sale delivery', 'बिक्री में गया'],
   sample_out: ['Sample given', 'सैंपल दिया'],
   sample_back: ['Sample returned', 'सैंपल वापस'],
   adjust: ['Stock correction', 'स्टॉक सुधार'],

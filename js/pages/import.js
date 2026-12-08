@@ -22,8 +22,8 @@ export async function importPage({ el }) {
   const wholesale = counters.filter(c => !c.is_own_shop).sort((a, b) => a.name.localeCompare(b.name));
 
   el.innerHTML = `
-    <h2>${L('Import parchis', 'पर्ची इम्पोर्ट')}</h2>
-    <p><small>${L('Write the counter name as a heading, then its tiles and boxes under it.', 'ऊपर काउंटर का नाम, नीचे टाइल कोड और डिब्बे।')}</small></p>
+    <h2>${L('Import sales', 'बिक्री इम्पोर्ट')}</h2>
+    <p><small>${L('Write the dealer name as a heading, then its tiles and boxes under it.', 'ऊपर डीलर का नाम, नीचे टाइल कोड और डिब्बे।')}</small></p>
     ${tileDatalist(tiles)}
     <div class="card">
       <div class="import-src">
@@ -80,7 +80,7 @@ export async function importPage({ el }) {
   }
 
   function counterOptions(sel) {
-    return `<option value="">— ${T('choose counter', 'काउंटर चुनें')} —</option>` +
+    return `<option value="">— ${T('choose dealer', 'डीलर चुनें')} —</option>` +
       wholesale.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${h(c.name)}</option>`).join('');
   }
 
@@ -109,7 +109,7 @@ export async function importPage({ el }) {
           </div>
           ${g.counterText ? `<small class="raw">${L('Heading read as', 'शीर्षक')}: “${h(g.counterText)}”</small>` : ''}
           <div class="grid2">
-            <label class="mini">${L('Parchi no.', 'पर्ची नं.')}<input class="pno" value="${h(g.parchi_no)}"></label>
+            <label class="mini">${L('Sale no.', 'बिक्री नं.')}<input class="pno" value="${h(g.parchi_no)}"></label>
             <label class="mini">${L('Date', 'तारीख')}<input class="date" type="date" value="${g.date}"></label>
           </div>
           <small class="dup bad-text"></small>
@@ -143,13 +143,13 @@ export async function importPage({ el }) {
     g.querySelector('.gtotal').textContent = money(tot);
     const pno = g.querySelector('.pno').value.trim(), date = g.querySelector('.date').value;
     const dup = pno && parchis.some(p => p.counter_id === sel.value && p.parchi_no === pno && p.date === date);
-    g.querySelector('.dup').textContent = dup ? T('A parchi with this number and date is already saved. Is this a duplicate?', 'यह पर्ची पहले से सेव है, दोबारा तो नहीं?') : '';
+    g.querySelector('.dup').textContent = dup ? T('A sale with this number and date is already saved. Is this a duplicate?', 'यह बिक्री पहले से सेव है, दोबारा तो नहीं?') : '';
   }
 
   function updateSaveLabel() {
     const n = rev.querySelectorAll('.imp-group').length;
     const btn = rev.querySelector('#saveAll');
-    if (btn) { btn.textContent = `${T('Save all', 'सब सेव करें')} (${n} ${T('parchis', 'पर्ची')})`; btn.disabled = !n; }
+    if (btn) { btn.textContent = `${T('Save all', 'सब सेव करें')} (${n} ${T('sales', 'बिक्री')})`; btn.disabled = !n; }
   }
 
   rev.addEventListener('input', e => {
@@ -177,7 +177,7 @@ export async function importPage({ el }) {
       const batch = [];
       for (const g of rev.querySelectorAll('.imp-group')) {
         const cid = g.querySelector('.counter').value;
-        if (!cid) { g.scrollIntoView({ block: 'center' }); return toast(T('Choose the counter for every parchi', 'हर पर्ची का काउंटर चुनें'), true); }
+        if (!cid) { g.scrollIntoView({ block: 'center' }); return toast(T('Choose the dealer for every sale', 'हर बिक्री का डीलर चुनें'), true); }
         const items = [];
         for (const r of g.querySelectorAll('.imp-row')) {
           const code = r.querySelector('.code').value.trim(), qty = num(r.querySelector('.qty').value), rate = num(r.querySelector('.rate').value);
@@ -187,11 +187,11 @@ export async function importPage({ el }) {
           if (qty <= 0) { r.scrollIntoView({ block: 'center' }); return toast(T('Enter boxes for every row', 'हर लाइन में डिब्बे भरें'), true); }
           items.push({ tile_id: t.id, qty, rate, amount: qty * rate });
         }
-        if (!items.length) { g.scrollIntoView({ block: 'center' }); return toast(T('A parchi has no tiles. Remove it or add tiles.', 'एक पर्ची खाली है'), true); }
+        if (!items.length) { g.scrollIntoView({ block: 'center' }); return toast(T('A sale has no tiles. Remove it or add tiles.', 'एक बिक्री खाली है'), true); }
         batch.push({ fields: { counter_id: cid, parchi_no: g.querySelector('.pno').value.trim(), date: g.querySelector('.date').value || today(), note: T('imported', 'इम्पोर्ट') }, items });
       }
       for (const b of batch) await saveParchi(b.fields, b.items);
-      toast(`${batch.length} ${T('parchis saved', 'पर्ची सेव हुईं')} ✓`);
+      toast(`${batch.length} ${T('sales saved', 'बिक्री सेव हुईं')} ✓`);
       go('check?date=' + batch[0].fields.date);
     });
   }

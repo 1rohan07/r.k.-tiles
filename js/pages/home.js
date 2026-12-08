@@ -21,23 +21,23 @@ export async function homePage({ el }) {
     <div class="hero">
       <div class="date">${fmtDate(d)}</div>
       <div class="big">${money(totalDue)}</div>
-      <div>${L('Due from counters', 'काउंटर से लेना')}</div>
+      <div>${L('Due from dealers', 'डीलर से लेना')}</div>
       <div class="hero-row">
-        <a href="#/parchis?date=${d}"><b>${todays.length}</b>${L('Parchis today', 'आज की पर्ची')}</a>
+        <a href="#/parchis?date=${d}"><b>${todays.length}</b>${L('Sales today', 'आज की बिक्री')}</a>
         <a href="#/counters"><b>${money(cashToday)}</b>${L('Received today', 'आज मिला')}</a>
       </div>
     </div>
 
     <div class="grid2">
-      <a class="stat c2 ${pending.length ? 'warn' : ''}" href="#/godown"><span class="ico">🚚</span><b>${pending.length}</b>${L('To dispatch', 'भेजना बाकी')}</a>
+      <a class="stat c2 ${pending.length ? 'warn' : ''}" href="#/godown"><span class="ico">🚚</span><b>${pending.length}</b>${L('To deliver', 'भेजना बाकी')}</a>
       <a class="stat c3 ${unchecked.length ? 'warn' : ''}" href="#/check"><span class="ico">✅</span><b>${unchecked.length}</b>${L('Not checked today', 'आज जाँच बाकी')}</a>
-      <a class="stat c1" href="#/stock"><span class="ico">📦</span><b>${totalBoxes}</b>${L('Boxes in godown', 'गोदाम में डिब्बे')}</a>
+      <a class="stat c1" href="#/stock"><span class="ico">📦</span><b>${totalBoxes}</b>${L('Boxes in warehouse', 'गोदाम में डिब्बे')}</a>
       <a class="stat c6 ${low.length ? 'bad' : ''}" href="#/stock?low=1"><span class="ico">⚠️</span><b>${low.length}</b>${L('Low stock tiles', 'कम स्टॉक')}</a>
     </div>
 
     <div class="tiles-grid">
-      <a class="main" href="#/parchi/new"><span class="em">＋</span><span>${L('New Parchi', 'नई पर्ची')}</span></a>
-      <a href="#/import"><span class="em">📥</span>${L('Import parchis', 'पर्ची इम्पोर्ट')}<small>${L('notes / photo / Excel', 'नोट्स / फोटो / एक्सेल')}</small></a>
+      <a class="main" href="#/parchi/new"><span class="em">＋</span><span>${L('Record Sale', 'नई बिक्री')}</span></a>
+      <a href="#/import"><span class="em">📥</span>${L('Import sales', 'बिक्री इम्पोर्ट')}<small>${L('notes / photo / Excel', 'नोट्स / फोटो / एक्सेल')}</small></a>
       <a href="#/stock/inward?read=1"><span class="em o">📷</span>${L('Stock from photo', 'फोटो से स्टॉक')}<small>${L('factory bill / notes', 'फैक्ट्री बिल / नोट्स')}</small></a>
       <a href="#/stock/inward"><span class="em p">🚚</span>${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
       <a href="#/retail/new"><span class="em g">🏪</span>${L('Shop Sale', 'दुकान बिक्री')}</a>

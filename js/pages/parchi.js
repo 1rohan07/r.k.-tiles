@@ -62,9 +62,9 @@ export async function parchiFormPage({ el, id, query }, mode) {
 
   if (mode === 'edit') {
     parchi = data.parchis.find(p => p.id === id);
-    if (!parchi) { el.innerHTML = emptyState('Parchi not found', 'पर्ची नहीं मिली'); return; }
+    if (!parchi) { el.innerHTML = emptyState('Sale not found', 'बिक्री नहीं मिली'); return; }
     if (parchi.status !== 'entered' || parchi.statement_id) {
-      el.innerHTML = `<div class="card">${L('Only parchis not yet dispatched (and not on a statement) can be edited.', 'सिर्फ बिना भेजी पर्ची बदल सकते हैं।')}
+      el.innerHTML = `<div class="card">${L('Only sales not yet delivered (and not on a statement) can be edited.', 'सिर्फ बिना भेजी बिक्री बदल सकते हैं।')}
         <br><a class="btn" href="#/parchi/${id}">${L('Back', 'वापस')}</a></div>`;
       return;
     }
@@ -78,12 +78,12 @@ export async function parchiFormPage({ el, id, query }, mode) {
   const tilesById = byId(tiles);
 
   if (!isRetail && !wholesale.length) {
-    el.innerHTML = `<div class="card">${L('First add your retail counters.', 'पहले काउंटर जोड़ें।')}<br>
-      <a class="btn primary" href="#/counter/new">${L('Add counter', 'काउंटर जोड़ें')}</a></div>`;
+    el.innerHTML = `<div class="card">${L('First add your retail dealers.', 'पहले डीलर जोड़ें।')}<br>
+      <a class="btn primary" href="#/counter/new">${L('Add dealer', 'डीलर जोड़ें')}</a></div>`;
     return;
   }
 
-  const title = parchi ? L('Edit Parchi', 'पर्ची बदलें') : isRetail ? L('Shop Sale', 'दुकान बिक्री') : L('New Parchi', 'नई पर्ची');
+  const title = parchi ? L('Edit Sale', 'बिक्री बदलें') : isRetail ? L('Shop Sale', 'दुकान बिक्री') : L('Record Sale', 'नई बिक्री');
   el.innerHTML = `
     <div class="row-head"><h2>${title}</h2>
       ${mode === 'counter' ? `<a class="btn" href="#/import">📥 ${L('Import', 'इम्पोर्ट')}</a>` : ''}</div>
@@ -91,12 +91,12 @@ export async function parchiFormPage({ el, id, query }, mode) {
     <form id="pf" class="card form" autocomplete="off">
       ${isRetail
         ? `<label>${L('Customer name', 'ग्राहक का नाम')}<input name="customer" value="${h(parchi?.customer || '')}"></label>`
-        : `<label>${L('Counter', 'काउंटर')}<select name="counter" required>
+        : `<label>${L('Dealer', 'डीलर')}<select name="counter" required>
             <option value="">— ${T('choose', 'चुनें')} —</option>
             ${wholesale.map(c => `<option value="${c.id}" ${c.id === preCounter ? 'selected' : ''}>${h(c.name)}${c.area ? ' (' + h(c.area) + ')' : ''}</option>`).join('')}
           </select></label>`}
       <div class="grid2">
-        <label>${L('Parchi no.', 'पर्ची नं.')}<input name="parchi_no" inputmode="numeric" value="${h(parchi?.parchi_no || '')}"></label>
+        <label>${L('Sale no.', 'बिक्री नं.')}<input name="parchi_no" inputmode="numeric" value="${h(parchi?.parchi_no || '')}"></label>
         <label>${L('Date', 'तारीख')}<input name="date" type="date" required value="${parchi?.date || today()}"></label>
       </div>
       <h3>${L('Items', 'माल')}</h3>
@@ -154,7 +154,7 @@ export async function parchiFormPage({ el, id, query }, mode) {
       const t = findTile(tiles, row.querySelector('.code').value);
       if (t) {
         const g = godownOf(stock, t.id);
-        info.innerHTML = `${h(t.size)} ${h(t.name)} · ${L('Godown', 'गोदाम')}: <b class="${g <= 0 ? 'bad-text' : ''}">${g}</b>`;
+        info.innerHTML = `${h(t.size)} ${h(t.name)} · ${L('Warehouse', 'गोदाम')}: <b class="${g <= 0 ? 'bad-text' : ''}">${g}</b>`;
         if (!row.dataset.manual && counterId()) row.querySelector('.rate').value = rateFor(counterId(), t, rates) || '';
       } else {
         info.textContent = row.querySelector('.code').value ? T('Unknown code', 'कोड नहीं मिला') : '';
@@ -185,7 +185,7 @@ export async function parchiFormPage({ el, id, query }, mode) {
     e.preventDefault();
     busy(form.querySelector('[type=submit]'), async () => {
       const cid = counterId();
-      if (!cid) return toast(T('Choose a counter', 'काउंटर चुनें'), true);
+      if (!cid) return toast(T('Choose a dealer', 'डीलर चुनें'), true);
       const newItems = [];
       for (const row of rowsEl.children) {
         const qty = num(row.querySelector('.qty').value);
@@ -226,7 +226,7 @@ export async function parchiFormPage({ el, id, query }, mode) {
 export async function parchiViewPage({ el, id }) {
   const { parchis, parchi_items, tiles, counters, suppliers, statements } = await db.load('parchis', 'parchi_items', 'tiles', 'counters', 'suppliers', 'statements');
   const p = parchis.find(x => x.id === id);
-  if (!p) { el.innerHTML = emptyState('Parchi not found', 'पर्ची नहीं मिली'); return; }
+  if (!p) { el.innerHTML = emptyState('Sale not found', 'बिक्री नहीं मिली'); return; }
   const c = counters.find(x => x.id === p.counter_id);
   const items = parchi_items.filter(i => i.parchi_id === id);
   const st = statements.find(s => s.id === p.statement_id);
@@ -235,11 +235,11 @@ export async function parchiViewPage({ el, id }) {
   el.innerHTML = `
     <div class="card">
       <div class="row-head">
-        <h2>${L('Parchi', 'पर्ची')} ${p.parchi_no ? '#' + h(p.parchi_no) : ''}</h2>
-        <span class="pill ${p.status}">${p.status === 'dispatched' ? L('Dispatched', 'भेज दिया') : L('Pending', 'बाकी')}</span>
+        <h2>${L('Sale', 'बिक्री')} ${p.parchi_no ? '#' + h(p.parchi_no) : ''}</h2>
+        <span class="pill ${p.status}">${p.status === 'dispatched' ? L('Delivered', 'भेज दिया') : L('Pending', 'बाकी')}</span>
       </div>
       <p><a href="#/counter/${c?.id}"><b>${h(c?.name || '?')}</b></a>${p.customer ? ' · ' + h(p.customer) : ''}<br>
-        <small>${fmtDate(p.date)} · ${L('by', 'द्वारा')} ${h(p.created_by)}${p.dispatched_by ? ' · ' + T('dispatched by', 'भेजा') + ' ' + h(p.dispatched_by) : ''}</small></p>
+        <small>${fmtDate(p.date)} · ${L('by', 'द्वारा')} ${h(p.created_by)}${p.dispatched_by ? ' · ' + T('delivered by', 'भेजा') + ' ' + h(p.dispatched_by) : ''}</small></p>
       <div class="list">${items.map(i => `<div class="row">${itemLine(i, T_, S_)}</div>`).join('')}</div>
       <div class="total">${L('Total', 'कुल')}: <b>${money(p.total)}</b></div>
       ${p.note ? `<p><small>${h(p.note)}</small></p>` : ''}
@@ -247,18 +247,18 @@ export async function parchiViewPage({ el, id }) {
       <label class="check"><input type="checkbox" id="chk" ${p.checked ? 'checked' : ''}> ${L('Checked with paper copy', 'कागज़ से मिलान किया')}</label>
     </div>
     <div class="actions">
-      ${p.status === 'entered' ? `<button class="btn primary big" id="dispatch">✓ ${L('Mark Dispatched', 'भेज दिया')}</button>` : ''}
+      ${p.status === 'entered' ? `<button class="btn primary big" id="dispatch">✓ ${L('Mark Delivered', 'भेज दिया')}</button>` : ''}
       ${p.status === 'entered' && !st ? `<a class="btn" href="#/parchi/${id}/edit">${L('Edit', 'बदलें')}</a>
         <button class="btn danger" id="del">${L('Delete', 'हटाएँ')}</button>` : ''}
-      ${p.status === 'dispatched' && !st && items.some(i => i.tile_id) ? `<button class="btn" id="undo">${L('Undo dispatch', 'भेजना रद्द')}</button>` : ''}
+      ${p.status === 'dispatched' && !st && items.some(i => i.tile_id) ? `<button class="btn" id="undo">${L('Undo delivery', 'भेजना रद्द')}</button>` : ''}
     </div>`;
 
   el.querySelector('#chk').onchange = e => busy(null, () => db.update('parchis', id, { checked: e.target.checked }));
-  el.querySelector('#dispatch')?.addEventListener('click', e => busy(e.currentTarget, async () => { await dispatchParchi(p); toast(T('Dispatched', 'भेज दिया') + ' ✓'); }));
+  el.querySelector('#dispatch')?.addEventListener('click', e => busy(e.currentTarget, async () => { await dispatchParchi(p); toast(T('Delivered', 'भेज दिया') + ' ✓'); }));
   el.querySelector('#undo')?.addEventListener('click', e => busy(e.currentTarget, () => undoDispatch(p)));
   el.querySelector('#del')?.addEventListener('click', async e => {
     const btn = e.currentTarget;
-    if (!(await ask(T('Delete this parchi?', 'यह पर्ची हटाएँ?')))) return;
+    if (!(await ask(T('Delete this sale?', 'यह बिक्री हटाएँ?')))) return;
     busy(btn, async () => { await db.remove('parchis', id); toast(T('Deleted', 'हटा दिया')); go('home'); });
   });
 }
@@ -270,10 +270,10 @@ export async function parchiListPage({ el, query }) {
   const C = byId(counters);
   const list = parchis.filter(p => p.date === date).sort((a, b) => (C[a.counter_id]?.name || '').localeCompare(C[b.counter_id]?.name || ''));
   el.innerHTML = `
-    <div class="row-head"><h2>${L('Parchis', 'पर्चियाँ')}</h2>
+    <div class="row-head"><h2>${L('Sales', 'बिक्री')}</h2>
       <a class="btn primary" href="#/parchi/new">＋ ${L('New', 'नई')}</a></div>
     <input type="date" id="d" value="${date}">
-    <div class="list">${list.map(p => parchiRow(p, C)).join('') || emptyState('No parchis on this day', 'इस दिन कोई पर्ची नहीं')}</div>
+    <div class="list">${list.map(p => parchiRow(p, C)).join('') || emptyState('No sales on this day', 'इस दिन कोई बिक्री नहीं')}</div>
     <div class="total">${L('Total', 'कुल')}: <b>${money(sum(list, 'total'))}</b></div>`;
   el.querySelector('#d').onchange = e => go('parchis?date=' + e.target.value);
 }
@@ -300,19 +300,19 @@ export async function godownPage({ el }) {
       ${its.map(i => {
         const g = godownOf(stock, i.tile_id);
         return `<div class="big-line"><span>${h(tileLabel(T_[i.tile_id]))}</span><b>${i.qty} ${L('box', 'डिब्बे')}</b>
-          ${g < i.qty ? `<small class="bad-text">${T('only', 'सिर्फ')} ${g} ${T('in godown', 'गोदाम में')}</small>` : ''}</div>`;
+          ${g < i.qty ? `<small class="bad-text">${T('only', 'सिर्फ')} ${g} ${T('in warehouse', 'गोदाम में')}</small>` : ''}</div>`;
       }).join('')}
-      <button class="btn primary big" data-dispatch="${p.id}">✓ ${L('Dispatched', 'भेज दिया')}</button>
+      <button class="btn primary big" data-dispatch="${p.id}">✓ ${L('Delivered', 'भेज दिया')}</button>
     </div>`;
   };
   el.innerHTML = `
-    <h2>${L('Godown: to dispatch', 'गोदाम: भेजना है')} (${pending.length})</h2>
+    <h2>${L('Warehouse: to deliver', 'गोदाम: भेजना है')} (${pending.length})</h2>
     ${pending.map(card).join('') || emptyState('Nothing pending 👍', 'कुछ बाकी नहीं')}
-    ${doneToday.length ? `<h3>${L('Dispatched today', 'आज भेजा')}</h3>
+    ${doneToday.length ? `<h3>${L('Delivered today', 'आज भेजा')}</h3>
       <div class="list">${doneToday.map(p => parchiRow(p, C)).join('')}</div>` : ''}`;
   el.querySelectorAll('[data-dispatch]').forEach(b => b.onclick = () => busy(b, async () => {
     await dispatchParchi(parchis.find(p => p.id === b.dataset.dispatch));
-    toast(T('Dispatched', 'भेज दिया') + ' ✓');
+    toast(T('Delivered', 'भेज दिया') + ' ✓');
   }));
 }
 
@@ -327,7 +327,7 @@ export async function dayCheckPage({ el, query }) {
   const done = list.filter(p => p.checked).length;
   el.innerHTML = `
     <h2>${L('Day Check', 'दिन की जाँच')}</h2>
-    <p><small>${L('Tick each parchi after matching it with the paper duplicate.', 'हर पर्ची को कागज़ की कॉपी से मिलाकर टिक करें।')}</small></p>
+    <p><small>${L('Tick each sale after matching it with the paper duplicate.', 'हर बिक्री को कागज़ की कॉपी से मिलाकर टिक करें।')}</small></p>
     <input type="date" id="d" value="${date}">
     <div class="progress"><b>${done} / ${list.length}</b> ${L('checked', 'जाँच हुई')}</div>
     ${Object.entries(groups).sort((a, b) => (C[a[0]]?.name || '').localeCompare(C[b[0]]?.name || '')).map(([cid, ps]) => `
@@ -337,7 +337,7 @@ export async function dayCheckPage({ el, query }) {
           <span><input type="checkbox" data-id="${p.id}" ${p.checked ? 'checked' : ''}>
             ${p.parchi_no ? '#' + h(p.parchi_no) : T('(no number)', '(नं. नहीं)')}</span>
           <span>${money(p.total)} <a href="#/parchi/${p.id}">›</a></span>
-        </label>`).join('')}</div>`).join('') || emptyState('No parchis on this day', 'इस दिन कोई पर्ची नहीं')}`;
+        </label>`).join('')}</div>`).join('') || emptyState('No sales on this day', 'इस दिन कोई बिक्री नहीं')}`;
   el.querySelector('#d').onchange = e => go('check?date=' + e.target.value);
   el.querySelectorAll('[data-id]').forEach(cb => cb.onchange = () => {
     cb.closest('.row').classList.toggle('unchecked', !cb.checked);

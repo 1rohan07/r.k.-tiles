@@ -113,9 +113,9 @@ function shell() {
     <main id="main"></main>
     <nav class="nav">
       <a href="#/home" data-tab="home"><b>⌂</b>${L('Home', 'होम')}</a>
-      <a href="#/parchi/new" data-tab="parchi"><b>＋</b>${L('Parchi', 'पर्ची')}</a>
-      <a href="#/godown" data-tab="godown"><b>▦</b>${L('Godown', 'गोदाम')}</a>
-      <a href="#/counters" data-tab="counters"><b>₹</b>${L('Counters', 'काउंटर')}</a>
+      <a href="#/parchi/new" data-tab="parchi"><b>＋</b>${L('Sale', 'बिक्री')}</a>
+      <a href="#/godown" data-tab="godown"><b>▦</b>${L('Warehouse', 'गोदाम')}</a>
+      <a href="#/counters" data-tab="counters"><b>₹</b>${L('Dealers', 'डीलर')}</a>
       <a href="#/more" data-tab="more"><b>☰</b>${L('More', 'और')}</a>
     </nav>`;
 }

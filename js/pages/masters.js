@@ -6,7 +6,7 @@ export async function morePage({ el }) {
   el.innerHTML = `
     <h2>${L('More', 'और')}</h2>
     <div class="menu">
-      <a href="#/import">📥 ${L('Import parchis (notes / photo / Excel)', 'पर्ची इम्पोर्ट')}</a>
+      <a href="#/import">📥 ${L('Import sales (notes / photo / Excel)', 'बिक्री इम्पोर्ट')}</a>
       <a href="#/stock">📦 ${L('Stock List', 'स्टॉक लिस्ट')}</a>
       <a href="#/stock/inward">🚚 ${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
       <a href="#/stock/inward?read=1">📷 ${L('Stock from photo / notes', 'फोटो / नोट्स से स्टॉक')}</a>
@@ -14,9 +14,9 @@ export async function morePage({ el }) {
       <a href="#/retail/new">🏪 ${L('Shop Sale (retail)', 'दुकान बिक्री')}</a>
       <a href="#/suppliers">🤝 ${L('Suppliers (nearby wholesalers)', 'सप्लायर')}</a>
       <a href="#/check">✅ ${L('Day Check', 'दिन की जाँच')}</a>
-      <a href="#/parchis">📄 ${L('Parchis by date', 'तारीख से पर्ची')}</a>
+      <a href="#/parchis">📄 ${L('Sales by date', 'तारीख से बिक्री')}</a>
       <a href="#/tiles">🔤 ${L('Tiles & default rates', 'टाइल और रेट')}</a>
-      <a href="#/counters">🏬 ${L('Counters', 'काउंटर')}</a>
+      <a href="#/counters">🏬 ${L('Dealers', 'डीलर')}</a>
     </div>
     <div class="card">
       ${db.isDemo ? `
@@ -110,11 +110,11 @@ export async function tileFormPage({ el, id }) {
 // ---------- Counters ----------
 export async function counterFormPage({ el, id }) {
   const c = id ? (await db.all('counters')).find(x => x.id === id) : {};
-  if (!c) { el.innerHTML = emptyState('Counter not found', 'काउंटर नहीं मिला'); return; }
+  if (!c) { el.innerHTML = emptyState('Dealer not found', 'डीलर नहीं मिला'); return; }
   el.innerHTML = `
-    <h2>${id ? L('Edit counter', 'काउंटर बदलें') : L('New counter', 'नया काउंटर')}</h2>
+    <h2>${id ? L('Edit dealer', 'डीलर बदलें') : L('New dealer', 'नया डीलर')}</h2>
     <form class="card form" id="f">
-      <label>${L('Counter / shop name', 'काउंटर का नाम')}<input name="name" required value="${h(c.name || '')}"></label>
+      <label>${L('Dealer / shop name', 'डीलर का नाम')}<input name="name" required value="${h(c.name || '')}"></label>
       <label>${L('Phone (WhatsApp)', 'फ़ोन')}<input name="phone" type="tel" inputmode="tel" value="${h(c.phone || '')}"></label>
       <label>${L('Area', 'इलाका')}<input name="area" value="${h(c.area || '')}"></label>
       <button class="btn primary big">${L('Save', 'सेव करें')}</button>
