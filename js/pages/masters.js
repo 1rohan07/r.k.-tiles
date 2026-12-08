@@ -38,7 +38,7 @@ export async function morePage({ el }) {
 }
 
 // ---------- Tiles ----------
-export async function tilesPage({ el }) {
+export async function tilesPage({ el, query }) {
   const tiles = (await db.all('tiles')).slice().sort((a, b) => a.code.localeCompare(b.code));
   el.innerHTML = `
     <div class="row-head"><h2>${L('Tiles', 'टाइल')} (${tiles.length})</h2>
@@ -46,11 +46,11 @@ export async function tilesPage({ el }) {
     <div class="list">${tiles.map(t => `<a class="row" href="#/tile/${t.id}/edit">
       <span><b>${h(t.code)}</b> <small>${h(t.size)} ${h(t.name)}</small></span><span>₹${num(t.default_rate)}</span></a>`).join('')
       || emptyState('No tiles yet', 'अभी कोई टाइल नहीं')}</div>
-    <details class="card">
+    <details class="card" ${query.bulk ? 'open' : ''}>
       <summary>${L('Add many tiles at once', 'एक साथ कई टाइल जोड़ें')}</summary>
       <p><small>${L('One tile per line: code, size, name, default rate', 'हर लाइन: कोड, साइज़, नाम, रेट')}<br>
         e.g. <code>GV-601, 24x24, Glossy White, 520</code></small></p>
-      <textarea id="bulk" rows="6"></textarea>
+      <textarea id="bulk" rows="6">${h(query.bulk || '')}</textarea>
       <button class="btn primary" id="bulkSave">${L('Add all', 'सब जोड़ें')}</button>
     </details>`;
   el.querySelector('#bulkSave').onclick = e => busy(e.currentTarget, async () => {

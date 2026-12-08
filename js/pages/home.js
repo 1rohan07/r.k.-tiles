@@ -37,6 +37,7 @@ export async function homePage({ el }) {
 
     <div class="tiles-grid">
       <a class="main" href="#/parchi/new"><span class="em">＋</span><span>${L('Record Sale', 'नई बिक्री')}</span></a>
+      <a class="wide" href="#/stock"><span class="em">📦</span><span>${L('Stock: see & manage', 'स्टॉक देखें और संभालें')}<small>${L(`${totalBoxes} boxes in warehouse`, `गोदाम में ${totalBoxes} डिब्बे`)}</small></span></a>
       <a href="#/import"><span class="em">📥</span>${L('Import sales', 'बिक्री इम्पोर्ट')}<small>${L('notes / photo / Excel', 'नोट्स / फोटो / एक्सेल')}</small></a>
       <a href="#/stock/inward?read=1"><span class="em o">📷</span>${L('Stock from photo', 'फोटो से स्टॉक')}<small>${L('factory bill / notes', 'फैक्ट्री बिल / नोट्स')}</small></a>
       <a href="#/stock/inward"><span class="em p">🚚</span>${L('Factory Inward', 'फैक्ट्री माल आया')}</a>

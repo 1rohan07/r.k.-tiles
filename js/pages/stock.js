@@ -26,6 +26,7 @@ export async function stockPage({ el, query }) {
       <a class="btn primary" href="#/stock/inward">${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
       <a class="btn" href="#/stock/samples">${L('Samples', 'सैंपल')}</a>
       <a class="btn" href="#/stock/adjust">${L('Correction', 'सुधार')}</a>
+      <a class="btn" href="#/tiles">${L('Tiles & rates', 'टाइल और रेट')}</a>
     </div>
     <div class="filters">
       <input type="search" id="q" placeholder="${T('Search code / name', 'कोड / नाम खोजें')}">

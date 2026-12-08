@@ -123,6 +123,8 @@ main { max-width: 720px; margin: 0 auto; padding: .9rem .9rem 7rem; }
 .tiles-grid a.main { grid-column: 1 / -1; flex-direction: row; align-items: center; background: var(--grad); color: #fff; border: 0; font-size: 1.1rem; }
 .tiles-grid a.main .em { background: rgba(255,255,255,.18); }
 .tiles-grid a.main .hi { color: rgba(255,255,255,.8); }
+.tiles-grid a.wide { grid-column: 1 / -1; flex-direction: row; align-items: center; gap: .7rem; }
+.tiles-grid a.wide small { display: block; font-weight: normal; }
 .tiles-grid a:active { transform: scale(.98); }
 .em.o { background: #fff0e0 !important; } .em.p { background: #efedff !important; } .em.g { background: #e3f5ea !important; }
 .stat-line { display: block; }
