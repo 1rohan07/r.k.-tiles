@@ -8,7 +8,7 @@ export async function morePage({ el }) {
     <h2>${L('More', 'और')}</h2>
     <div class="menu">
       <a href="#/import">📥 ${L('Import sales (notes / photo / Excel)', 'बिक्री इम्पोर्ट')}</a>
-      <a href="#/stock">📦 ${L('Stock List', 'स्टॉक लिस्ट')}</a>
+      <a href="#/godown">▦ ${L('Warehouse: to deliver', 'गोदाम: भेजना बाकी')}</a>
       <a href="#/stock/inward">🚚 ${L('Factory Inward', 'फैक्ट्री माल आया')}</a>
       <a href="#/stock/inward?read=1">📷 ${L('Stock from photo / notes', 'फोटो / नोट्स से स्टॉक')}</a>
       <a href="#/stock/samples">🧱 ${L('Give / return samples', 'सैंपल दें / वापस')}</a>

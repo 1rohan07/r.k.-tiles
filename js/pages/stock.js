@@ -29,6 +29,7 @@ export async function stockPage({ el, query }) {
       <a class="btn" href="#/stock/samples">${L('Samples', 'सैंपल')}</a>
       <a class="btn" href="#/stock/adjust">${L('Correction', 'सुधार')}</a>
       <a class="btn" href="#/tiles">${L('Tiles & rates', 'टाइल और रेट')}</a>
+      <a class="btn" href="#/godown">🚚 ${L('To deliver', 'भेजना बाकी')}</a>
     </div>
     <div class="chips" id="chips">
       <button type="button" class="chip" data-size="*">${T('All sizes', 'सभी साइज़')}</button>

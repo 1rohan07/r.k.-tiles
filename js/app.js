@@ -18,7 +18,7 @@ const ROUTES = [
   ['parchi/:id/edit', p => parchiFormPage(p, 'edit'), 'parchi', false],
   ['parchi/:id', parchiViewPage, 'parchi', true],
   ['parchis', parchiListPage, 'parchi', true],
-  ['godown', godownPage, 'godown', true],
+  ['godown', godownPage, 'stock', true],
   ['check', dayCheckPage, 'home', true],
   ['counters', countersPage, 'counters', true],
   ['collect', collectPage, 'counters', true],
@@ -30,14 +30,14 @@ const ROUTES = [
   ['counter/:id/pay', paymentPage, 'counters', false],
   ['counter/:id', counterPage, 'counters', true],
   ['statement/:id', statementPage, 'counters', true],
-  ['stock', stockPage, 'more', true],
-  ['stock/inward', inwardPage, 'more', false],
-  ['stock/samples', samplesPage, 'more', false],
-  ['stock/adjust', adjustPage, 'more', false],
-  ['tile/new', tileFormPage, 'more', false],
-  ['tile/:id/edit', tileFormPage, 'more', false],
-  ['tile/:id', tilePage, 'more', true],
-  ['tiles', tilesPage, 'more', true],
+  ['stock', stockPage, 'stock', true],
+  ['stock/inward', inwardPage, 'stock', false],
+  ['stock/samples', samplesPage, 'stock', false],
+  ['stock/adjust', adjustPage, 'stock', false],
+  ['tile/new', tileFormPage, 'stock', false],
+  ['tile/:id/edit', tileFormPage, 'stock', false],
+  ['tile/:id', tilePage, 'stock', true],
+  ['tiles', tilesPage, 'stock', true],
   ['suppliers', suppliersPage, 'more', true],
   ['supplier/new', supplierFormPage, 'more', false],
   ['supplier/:id/edit', supplierFormPage, 'more', false],
@@ -117,7 +117,7 @@ function shell() {
     <nav class="nav">
       <a href="#/home" data-tab="home"><b>⌂</b>${L('Home', 'होम')}</a>
       <a href="#/parchi/new" data-tab="parchi"><b>＋</b>${L('Sale', 'बिक्री')}</a>
-      <a href="#/godown" data-tab="godown"><b>▦</b>${L('Warehouse', 'गोदाम')}</a>
+      <a href="#/stock" data-tab="stock"><b>▦</b>${L('Stock', 'स्टॉक')}</a>
       <a href="#/counters" data-tab="counters"><b>₹</b>${L('Dealers', 'डीलर')}</a>
       <a href="#/more" data-tab="more"><b>☰</b>${L('More', 'और')}</a>
     </nav>`;
