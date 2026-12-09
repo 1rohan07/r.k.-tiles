@@ -79,6 +79,7 @@ export async function collectPage({ el, query }) {
       <div class="big">${money(total)}</div>
       <div>${L('To collect', 'लेना है')} · ${todays.map(g => h(g[0])).join(', ') || T('no location set for this day', 'इस दिन कोई लोकेशन नहीं')}</div>
     </div>
+    ${todays.length ? `<div class="actions"><a class="btn primary" href="#/slip?day=${day}">🖨 ${L('Print slips for this day', 'इस दिन की पर्चियाँ प्रिंट')}</a></div>` : ''}
     ${todays.map(([loc, , list]) => `
       <h3 class="size-title">${h(loc)} <small>${money(sum(list, x => x.m.due))}</small></h3>
       <div class="list">${list.map(({ c, m }) => `
@@ -89,6 +90,101 @@ export async function collectPage({ el, query }) {
         </div>`).join('')}</div>`).join('')}
     ${noDay.length ? `<div class="card notice">${L('These locations have no collection day yet', 'इन लोकेशन का दिन तय नहीं')}: ${noDay.map(g => h(g[0])).join(', ')}
       <br><a href="#/areas">${L('Set days', 'दिन तय करें')} →</a></div>` : ''}`;
+}
+
+// ---------- Collection slip: detailed transactions to hand to the collecting employee ----------
+// One dealer's ledger from `from` to `to`: opening balance, every item sold (date, item, qty, rate),
+// payments received, and the balance due. If no `from` is given it starts at the last payment.
+function slipData(c, d, from, to) {
+  const ps = d.parchis.filter(p => p.counter_id === c.id && p.date <= to);
+  const pays = d.payments.filter(p => p.counter_id === c.id && p.date <= to);
+  if (!from) {
+    const last = pays.map(p => p.date).sort().pop();
+    from = last || ps.map(p => p.date).sort()[0] || to;
+  }
+  const opening = sum(ps.filter(p => p.date < from), 'total') - sum(pays.filter(p => p.date < from), 'amount');
+  const T_ = byId(d.tiles), S_ = byId(d.suppliers);
+  const rows = [];
+  for (const p of ps.filter(p => p.date >= from).sort((a, b) => a.date.localeCompare(b.date) || a.created_at.localeCompare(b.created_at))) {
+    const items = d.parchi_items.filter(i => i.parchi_id === p.id);
+    if (!items.length) rows.push({ date: p.date, item: `${T('Sale', 'बिक्री')} ${p.parchi_no ? '#' + p.parchi_no : ''}`, qty: '', rate: '', amt: num(p.total) });
+    for (const i of items) rows.push({
+      date: p.date, qty: i.qty, rate: i.rate, amt: num(i.amount),
+      item: i.tile_id ? tileLabel(T_[i.tile_id]) : `${i.item_desc || '?'}${S_[i.supplier_id] ? ' (' + S_[i.supplier_id].name + ')' : ''}`,
+    });
+  }
+  const got = pays.filter(p => p.date >= from).sort((a, b) => a.date.localeCompare(b.date));
+  const sales = sum(rows, 'amt'), paid = sum(got, 'amount');
+  return { from, to, opening, rows, got, sales, paid, due: opening + sales - paid };
+}
+
+function slipHtml(c, s) {
+  const boxes = sum(s.rows, x => num(x.qty));
+  return `<div class="card statement slip">
+    <div class="row-head"><h2>${h(CONFIG.BUSINESS_NAME)}</h2><small>${L('Collection slip', 'कलेक्शन पर्ची')}</small></div>
+    <p><b>${h(c.name)}</b>${c.area ? ' · ' + h(c.area) : ''}${c.phone ? ' · ' + h(c.phone) : ''}<br>
+      <small>${fmtDate(s.from)} → ${fmtDate(s.to)}</small></p>
+    <table>
+      <thead><tr><th>${L('Date', 'तारीख')}</th><th>${L('Item', 'माल')}</th><th class="r">${L('Qty', 'डिब्बे')}</th><th class="r">${L('Rate', 'रेट')}</th><th class="r">${L('Amount', 'रकम')}</th></tr></thead>
+      <tbody>
+        <tr class="sub"><td colspan="4">${L('Previous balance', 'पिछला बकाया')}</td><td class="r">${money(s.opening)}</td></tr>
+        ${s.rows.map(r => `<tr><td>${fmtDate(r.date)}</td><td>${h(r.item)}</td><td class="r">${r.qty}</td><td class="r">${r.rate === '' ? '' : money(r.rate)}</td><td class="r">${money(r.amt)}</td></tr>`).join('')
+          || `<tr><td colspan="5"><small>${T('No sales in these dates', 'इन तारीखों में कोई बिक्री नहीं')}</small></td></tr>`}
+        ${s.got.map(p => `<tr class="paid"><td>${fmtDate(p.date)}</td><td colspan="3">${L('Payment received', 'पैसा मिला')} (${h(p.mode)})</td><td class="r">-${money(p.amount)}</td></tr>`).join('')}
+      </tbody>
+      <tfoot>
+        <tr><td colspan="2">${L('Sales total', 'बिक्री कुल')}</td><td class="r">${boxes || ''}</td><td></td><td class="r">${money(s.sales)}</td></tr>
+        ${s.paid ? `<tr><td colspan="4">${L('Received', 'मिला')}</td><td class="r">-${money(s.paid)}</td></tr>` : ''}
+        <tr class="grand"><td colspan="4">${L('Balance due', 'कुल बकाया')}</td><td class="r">${money(s.due)}</td></tr>
+      </tfoot>
+    </table>
+    <div class="sign"><span>${L('Received ₹', 'प्राप्त ₹')} ____________</span><span>${L('Sign', 'हस्ताक्षर')} ____________</span></div>
+  </div>`;
+}
+
+export async function slipPage({ el, query }) {
+  const d = await db.load('counters', 'parchis', 'parchi_items', 'tiles', 'suppliers', 'payments', 'areas');
+  const to = query.to || today(), from = query.from || '';
+  let list, title;
+  if (query.counter) {
+    list = d.counters.filter(c => c.id === query.counter);
+    title = list[0]?.name || '';
+  } else {
+    const day = query.day !== undefined && query.day !== '' ? +query.day : new Date().getDay();
+    const locs = d.areas.filter(a => a.collection_day === day).map(a => a.name.trim().toLowerCase());
+    list = d.counters.filter(c => !c.is_own_shop && locs.includes(c.area.trim().toLowerCase()))
+      .sort((a, b) => a.area.localeCompare(b.area) || a.name.localeCompare(b.name));
+    title = `${dayName(day)}: ${d.areas.filter(a => a.collection_day === day).map(a => a.name).join(', ')}`;
+  }
+  const slips = list.map(c => [c, slipData(c, d, from, to)])
+    .filter(([, s]) => query.counter || s.due > 0 || s.rows.length || s.got.length);
+  el.innerHTML = `
+    <div class="no-print">
+      <h2>${L('Collection slip', 'कलेक्शन पर्ची')}</h2>
+      <p><small>${h(title)} · ${slips.length} ${T('dealers', 'डीलर')}</small></p>
+      <form class="card form" id="f">
+        <div class="grid2">
+          <label>${L('From', 'से')}<input type="date" name="from" value="${h(from)}"></label>
+          <label>${L('To', 'तक')}<input type="date" name="to" value="${h(to)}"></label>
+        </div>
+        <small>${L('Leave "From" empty to start at each dealer\'s last payment.', '"से" खाली = हर डीलर के आखिरी भुगतान से।')}</small>
+        <div class="actions">
+          <button class="btn">${L('Show', 'दिखाएँ')}</button>
+          <button type="button" class="btn primary" id="print">🖨 ${L('Print', 'प्रिंट')}</button>
+        </div>
+      </form>
+    </div>
+    ${slips.map(([c, s]) => slipHtml(c, s)).join('') || emptyState('Nothing to collect', 'कुछ लेना नहीं')}`;
+  const f = el.querySelector('#f');
+  f.onsubmit = e => {
+    e.preventDefault();
+    const q = new URLSearchParams();
+    for (const k of ['counter', 'day']) if (query[k] !== undefined) q.set(k, query[k]);
+    if (f.from.value) q.set('from', f.from.value);
+    if (f.to.value) q.set('to', f.to.value);
+    go('slip?' + q);
+  };
+  el.querySelector('#print').onclick = () => { try { window.print(); } catch { toast(T('Printing is not available here', 'यहाँ प्रिंट नहीं हो सकता'), true); } };
 }
 
 // ---------- Locations: set the collection day of each ----------
@@ -143,6 +239,7 @@ export async function counterPage({ el, id }) {
       <a class="btn primary" href="#/${c.is_own_shop ? 'retail/new' : 'parchi/new?counter=' + id}">＋ ${L('Sale', 'बिक्री')}</a>
       <a class="btn" href="#/counter/${id}/pay">₹ ${L('Payment received', 'पैसा मिला')}</a>
       <a class="btn" href="#/counter/${id}/rates">${L('Rates', 'रेट')}</a>
+      ${!c.is_own_shop ? `<a class="btn" href="#/slip?counter=${id}">🖨 ${L('Collection slip', 'कलेक्शन पर्ची')}</a>` : ''}
     </div>
 
     ${!c.is_own_shop ? `<div class="card">

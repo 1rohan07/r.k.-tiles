@@ -3,7 +3,7 @@ import { L, h, toast } from './ui.js';
 import { CONFIG } from './config.js';
 import { homePage } from './pages/home.js';
 import { parchiFormPage, parchiViewPage, godownPage, dayCheckPage, parchiListPage } from './pages/parchi.js';
-import { countersPage, collectPage, areasPage, counterPage, statementPage, paymentPage, ratesPage } from './pages/counters.js';
+import { countersPage, collectPage, areasPage, slipPage, counterPage, statementPage, paymentPage, ratesPage } from './pages/counters.js';
 import { stockPage, tilePage, inwardPage, samplesPage, adjustPage } from './pages/stock.js';
 import { suppliersPage, supplierPage } from './pages/suppliers.js';
 import { importPage } from './pages/import.js';
@@ -23,6 +23,7 @@ const ROUTES = [
   ['counters', countersPage, 'counters', true],
   ['collect', collectPage, 'counters', true],
   ['areas', areasPage, 'counters', false],
+  ['slip', slipPage, 'counters', false],
   ['counter/new', counterFormPage, 'counters', false],
   ['counter/:id/edit', counterFormPage, 'counters', false],
   ['counter/:id/rates', ratesPage, 'counters', false],

@@ -221,6 +221,10 @@ main > input[type=date], main > div > input[type=date], main > div > input[type=
 .statement .r { text-align: right; white-space: nowrap; }
 .statement tfoot td { font-weight: 600; }
 .statement tr.grand td { font-size: 1.1rem; border-top: 2px solid var(--ink); }
+.slip { margin-bottom: 1rem; }
+.statement tr.sub td { color: var(--muted, #667); font-style: italic; }
+.statement tr.paid td { color: #1a7f4b; }
+.slip .sign { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.6rem; font-size: .9rem; }
 .st-item { display: flex; justify-content: space-between; gap: .5rem; }
 .sticky-save { position: sticky; bottom: 4.5rem; margin-top: .7rem; }
 
@@ -278,4 +282,7 @@ a.chip { text-decoration: none; }
   main { padding: 0; max-width: none; }
   .card { border: 0; padding: 0; box-shadow: none; }
   body { background: #fff; }
+  .slip { break-after: page; page-break-after: always; margin: 0; }
+  .slip:last-child { break-after: auto; page-break-after: auto; }
+  .statement th, .statement td { border-bottom-color: #999; }
 }
