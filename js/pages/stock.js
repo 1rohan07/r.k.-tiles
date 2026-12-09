@@ -2,6 +2,7 @@ import * as db from '../db.js';
 import { L, T, h, num, today, fmtDate, toast, go, busy, byId, emptyState, tileLabel, tileDatalist, findTile, groupBySize, sizeTitle } from '../ui.js';
 import { stockByTile, godownOf, samplesAtCounter, MOVE_LABEL } from '../calc.js';
 import { parseLines, sheetToLines, readSheet, ocrImage } from '../importer.js';
+import { addTileBtn, quickAddTile } from '../quick.js';
 
 const STOCK_FLAG = {
   check: ['Code guessed, please check', 'कोड अंदाज़े से, जाँचें'],
@@ -136,9 +137,15 @@ export async function inwardPage({ el, query }) {
   const rowsEl = el.querySelector('#rows');
   const refreshRow = r => {
     const code = r.querySelector('.code').value, t = findTile(tiles, code), info = r.querySelector('.info');
-    info.textContent = t ? `${t.size} ${t.name}` : (code ? T('Unknown code', 'कोड नहीं मिला') : '');
-    info.classList.toggle('bad-text', !!code && !t);
+    info.innerHTML = t ? h(`${t.size} ${t.name}`) : code ? `<span class="bad-text">${T('Unknown code', 'कोड नहीं मिला')}</span> ${addTileBtn(code.trim())}` : '';
   };
+  rowsEl.addEventListener('click', async e => {
+    const q = e.target.closest('[data-quick-tile]');
+    if (!q) return;
+    const r = q.closest('.item-row');
+    const t = await quickAddTile(q.dataset.quickTile, tiles, el);
+    if (t) { r.querySelector('.code').value = t.code; r.classList.remove('flag'); refreshRow(r); }
+  });
   const addRow = (code = '', qty = '', flag = '', raw = '') => {
     const r = document.createElement('div');
     r.className = 'item-row simple' + (flag ? ' flag' : '');

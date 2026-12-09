@@ -115,6 +115,16 @@ create table if not exists supplier_entries (
   created_at timestamptz not null default now()
 );
 
+-- ---------- Locations (collection day per location) ----------
+create table if not exists areas (
+  id uuid primary key default gen_random_uuid(),
+  name text not null unique,
+  collection_day smallint check (collection_day between 0 and 6),  -- 0 = Sunday ... 6 = Saturday
+  created_at timestamptz not null default now()
+);
+-- who deals with / collects from this dealer ('' = our own staff)
+alter table counters add column if not exists handled_by text not null default '';
+
 create index if not exists parchis_counter_idx on parchis(counter_id);
 create index if not exists parchis_date_idx on parchis(date);
 create index if not exists items_parchi_idx on parchi_items(parchi_id);
@@ -130,7 +140,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['tiles','counters','counter_rates','suppliers','statements','parchis',
-                           'parchi_items','stock_moves','payments','supplier_entries']
+                           'parchi_items','stock_moves','payments','supplier_entries','areas']
   loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists "staff all" on %I', t);

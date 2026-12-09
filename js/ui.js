@@ -57,6 +57,26 @@ export function ask(message) {
   });
 }
 
+// In-page form dialog. Resolves with the form's fields as an object, or null on cancel.
+export function dialogForm(title, fieldsHtml, okLabel = L('Save', 'सेव करें')) {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'dialog-wrap';
+    wrap.innerHTML = `<form class="dialog form" autocomplete="off">
+      <h3>${title}</h3>${fieldsHtml}
+      <div class="grid2">
+        <button type="button" class="btn" data-cancel>${L('Cancel', 'रद्द')}</button>
+        <button class="btn primary">${okLabel}</button>
+      </div></form>`;
+    const f = wrap.querySelector('form');
+    const done = v => { wrap.remove(); resolve(v); };
+    f.onsubmit = e => { e.preventDefault(); done(Object.fromEntries(new FormData(f))); };
+    wrap.addEventListener('click', e => { if (e.target.closest('[data-cancel]') || e.target === wrap) done(null); });
+    document.body.appendChild(wrap);
+    f.querySelector('input:not([type=hidden]), select')?.focus();
+  });
+}
+
 export const go = path => { location.hash = '#/' + path; };
 
 // Run an async action from a button: disables it while running, shows errors.
@@ -75,7 +95,14 @@ export function emptyState(en, hi) {
 }
 
 // Tile sizes offered in the size picker (others can still be typed).
-export const SIZES = ['24x24', '2x4', '12x18', '2x2'];
+export const SIZES = ['24x24', '2x4', '12x18', '2x2', '12x24', '16x16'];
+
+// Collection days: index = JS getDay() (0 = Sunday)
+export const DAYS = [['Sunday', 'रविवार'], ['Monday', 'सोमवार'], ['Tuesday', 'मंगलवार'], ['Wednesday', 'बुधवार'],
+  ['Thursday', 'गुरुवार'], ['Friday', 'शुक्रवार'], ['Saturday', 'शनिवार']];
+export const dayName = d => (d === null || d === undefined || d === '' ? '' : T(...DAYS[d]));
+// "Handled by": empty = our own staff
+export const handlerName = s => s || T('Our staff', 'अपना स्टाफ');
 export const normSize = s => String(s || '').trim().replace(/\s*[xX×*]\s*/g, 'x');
 export function allSizes(tiles) {
   const seen = new Set(SIZES);

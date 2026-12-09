@@ -6,7 +6,10 @@
 import { CONFIG } from './config.js';
 
 export const TABLES = ['tiles', 'counters', 'counter_rates', 'suppliers', 'statements', 'parchis',
-  'parchi_items', 'stock_moves', 'payments', 'supplier_entries'];
+  'parchi_items', 'stock_moves', 'payments', 'supplier_entries', 'areas'];
+
+// Tables not yet created in Supabase (setup SQL not run): read as empty instead of breaking pages.
+export const missing = new Set();
 
 export const isDemo = !CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY;
 
@@ -43,7 +46,8 @@ function uid() {
 }
 const DEFAULTS = {
   tiles: { size: '', name: '', default_rate: 0, low_stock: 0 },
-  counters: { phone: '', area: '', is_own_shop: false },
+  counters: { phone: '', area: '', is_own_shop: false, handled_by: '' },
+  areas: { collection_day: null },
   suppliers: { phone: '' },
   statements: { total: 0, prev_balance: 0, created_by: '' },
   parchis: { parchi_no: '', status: 'entered', checked: false, statement_id: null, total: 0, customer: '', note: '', created_by: '', dispatched_by: '' },
@@ -93,6 +97,10 @@ const remote = {
     const page = 1000;
     for (let from = 0; ; from += page) {
       const { data, error } = await sb.from(t).select('*').range(from, from + page - 1);
+      if (error && (error.code === '42P01' || error.code === 'PGRST205' || /does not exist|could not find the table/i.test(error.message))) {
+        missing.add(t);
+        return [];
+      }
       if (error) throw error;
       out.push(...data);
       if (data.length < page) break;
@@ -102,18 +110,26 @@ const remote = {
   async insert(t, rows) {
     // defaultToNull:false -> fields a row leaves out get the column default, not null
     const { data, error } = await sb.from(t).insert(rows, { defaultToNull: false }).select();
-    if (error) throw error;
+    if (error) throw explain(error);
     return data;
   },
   async update(t, id, patch) {
     const { error } = await sb.from(t).update(patch).eq('id', id);
-    if (error) throw error;
+    if (error) throw explain(error);
   },
   async removeWhere(t, col, val) {
     const { error } = await sb.from(t).delete().eq(col, val);
     if (error) throw error;
   },
 };
+
+// Missing table/column = the dealers & locations setup SQL has not been run yet.
+function explain(error) {
+  if (/could not find the .*(column|table)|does not exist/i.test(error.message || '')) {
+    return new Error('Database needs the new setup. Run setup-dealers-tiles.sql in Supabase → SQL Editor. / Supabase में नया सेटअप SQL चलाएँ।');
+  }
+  return error;
+}
 
 const backend = () => (isDemo ? demo : remote);
 

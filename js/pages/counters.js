@@ -1,25 +1,121 @@
 import * as db from '../db.js';
 import { CONFIG } from '../config.js';
-import { L, T, h, money, num, today, fmtDate, toast, go, busy, ask, byId, sum, emptyState, tileLabel, waLink, allSizes } from '../ui.js';
+import { L, T, h, money, num, today, fmtDate, toast, go, busy, ask, byId, sum, emptyState, tileLabel, waLink, allSizes, DAYS, dayName, handlerName } from '../ui.js';
+import { locationNames, handlerNames } from '../quick.js';
 import { counterMoney, samplesAtCounter } from '../calc.js';
 import { parchiRow, itemLine } from './parchi.js';
 
 // ---------- All counters ----------
-export async function countersPage({ el }) {
-  const { counters, parchis, payments } = await db.load('counters', 'parchis', 'payments');
-  const list = counters.map(c => ({ c, m: counterMoney(c.id, parchis, payments) }))
-    .sort((a, b) => (a.c.is_own_shop - b.c.is_own_shop) || (b.m.due - a.m.due));
-  const total = sum(list.filter(x => !x.c.is_own_shop), x => x.m.due);
+// location name -> its areas row (case-insensitive)
+const areaOf = (areas, name) => areas.find(a => a.name.trim().toLowerCase() === String(name || '').trim().toLowerCase());
+const setupNotice = () => db.missing.has('areas') ? `<div class="card notice">${L(
+  'Collection days need a one-time database update: run setup-dealers-tiles.sql in Supabase → SQL Editor.',
+  'कलेक्शन दिन के लिए Supabase → SQL Editor में setup-dealers-tiles.sql एक बार चलाएँ।')}</div>` : '';
+
+function dealerRow({ c, m }) {
+  return `<a class="row" href="#/counter/${c.id}">
+    <span><b>${h(c.name)}</b>${c.handled_by ? ` <small class="tag">${h(c.handled_by)}</small>` : ''}</span>
+    <span class="right"><b class="${m.due > 0 ? 'due' : ''}">${money(m.due)}</b>
+      ${m.unbilled ? `<br><small>${T('unbilled', 'बिल बाकी')} ${money(m.unbilled)}</small>` : ''}</span>
+  </a>`;
+}
+
+// Dealers grouped by location: [[location, areaRow, [{c, m}]]]
+function byLocation(list, areas) {
+  const groups = new Map();
+  for (const x of list) {
+    const k = x.c.area.trim().toLowerCase();
+    if (!groups.has(k)) groups.set(k, [x.c.area.trim(), areaOf(areas, x.c.area), []]);
+    groups.get(k)[2].push(x);
+  }
+  return [...groups.values()].sort((a, b) => (!a[0]) - (!b[0]) || a[0].localeCompare(b[0]));
+}
+
+export async function countersPage({ el, query }) {
+  const { counters, parchis, payments, areas } = await db.load('counters', 'parchis', 'payments', 'areas');
+  const all = counters.map(c => ({ c, m: counterMoney(c.id, parchis, payments) }));
+  const shop = all.filter(x => x.c.is_own_shop);
+  const dealers = all.filter(x => !x.c.is_own_shop).sort((a, b) => a.c.name.localeCompare(b.c.name));
+  const people = handlerNames(counters);
+  const who = query.by ?? '*';
+  const shown = dealers.filter(x => who === '*' || (x.c.handled_by || '') === who);
+  const total = sum(shown, x => x.m.due);
   el.innerHTML = `
-    <div class="row-head"><h2>${L('Dealers', 'डीलर')}</h2>
+    <div class="row-head"><h2>${L('Dealers', 'डीलर')} (${dealers.length})</h2>
       <a class="btn primary" href="#/counter/new">＋ ${L('Add', 'जोड़ें')}</a></div>
+    ${setupNotice()}
+    <div class="actions">
+      <a class="btn primary" href="#/collect">🗓 ${L('Collection', 'कलेक्शन')}</a>
+      <a class="btn" href="#/areas">${L('Locations & days', 'लोकेशन और दिन')}</a>
+    </div>
+    ${people.length ? `<div class="chips">
+      ${[['*', T('All', 'सब')], ['', handlerName('')], ...people.map(p => [p, p])].map(([v, label]) =>
+        `<a class="chip ${v === who ? 'on' : ''}" href="#/counters${v === '*' ? '' : '?by=' + encodeURIComponent(v)}">${h(label)}</a>`).join('')}
+    </div>` : ''}
     <div class="card stat-line">${L('Total due', 'कुल बकाया')}: <b>${money(total)}</b></div>
-    <div class="list">${list.map(({ c, m }) => `
-      <a class="row" href="#/counter/${c.id}">
-        <span><b>${h(c.name)}</b> ${c.is_own_shop ? `<small class="tag">${T('own shop', 'अपनी दुकान')}</small>` : ''}<br><small>${h(c.area)}</small></span>
-        <span class="right"><b class="${m.due > 0 ? 'due' : ''}">${money(m.due)}</b>
-          ${m.unbilled && !c.is_own_shop ? `<br><small>${T('unbilled', 'बिल बाकी')} ${money(m.unbilled)}</small>` : ''}</span>
-      </a>`).join('') || emptyState('No dealers yet', 'अभी कोई डीलर नहीं')}</div>`;
+    ${byLocation(shown, areas).map(([loc, a, list]) => `
+      <h3 class="size-title">${loc ? h(loc) : T('No location', 'बिना लोकेशन')}
+        <small>${a && a.collection_day !== null ? '🗓 ' + h(dayName(a.collection_day)) + ' · ' : ''}${money(sum(list, x => x.m.due))}</small></h3>
+      <div class="list">${list.map(dealerRow).join('')}</div>`).join('') || emptyState('No dealers yet', 'अभी कोई डीलर नहीं')}
+    ${shop.length && who === '*' ? `<h3>${L('Own shop', 'अपनी दुकान')}</h3><div class="list">${shop.map(dealerRow).join('')}</div>` : ''}`;
+}
+
+// ---------- Collection: which locations to visit on a day ----------
+export async function collectPage({ el, query }) {
+  const { counters, parchis, payments, areas } = await db.load('counters', 'parchis', 'payments', 'areas');
+  const day = query.day !== undefined ? +query.day : new Date().getDay();
+  const dealers = counters.filter(c => !c.is_own_shop).map(c => ({ c, m: counterMoney(c.id, parchis, payments) }))
+    .sort((a, b) => b.m.due - a.m.due);
+  const groups = byLocation(dealers, areas);
+  const todays = groups.filter(([, a]) => a && a.collection_day === day);
+  const noDay = groups.filter(([loc, a]) => loc && (!a || a.collection_day === null));
+  const total = sum(todays.flatMap(g => g[2]), x => x.m.due);
+  el.innerHTML = `
+    <h2>${L('Collection', 'कलेक्शन')}</h2>
+    ${setupNotice()}
+    <div class="chips">${DAYS.map((d, i) => `<a class="chip ${i === day ? 'on' : ''}" href="#/collect?day=${i}">${T(d[0].slice(0, 3), d[1])}</a>`).join('')}</div>
+    <div class="hero">
+      <div class="date">${h(dayName(day))}${day === new Date().getDay() ? ' · ' + T('today', 'आज') : ''}</div>
+      <div class="big">${money(total)}</div>
+      <div>${L('To collect', 'लेना है')} · ${todays.map(g => h(g[0])).join(', ') || T('no location set for this day', 'इस दिन कोई लोकेशन नहीं')}</div>
+    </div>
+    ${todays.map(([loc, , list]) => `
+      <h3 class="size-title">${h(loc)} <small>${money(sum(list, x => x.m.due))}</small></h3>
+      <div class="list">${list.map(({ c, m }) => `
+        <div class="row">
+          <a href="#/counter/${c.id}"><b>${h(c.name)}</b>${c.handled_by ? ` <small class="tag">${h(c.handled_by)}</small>` : ''}<br>
+            <small class="${m.due > 0 ? 'due' : ''}">${T('Due', 'बकाया')} ${money(m.due)}</small></a>
+          <a class="btn mini-btn" href="#/counter/${c.id}/pay">₹ ${L('Collect', 'लिया')}</a>
+        </div>`).join('')}</div>`).join('')}
+    ${noDay.length ? `<div class="card notice">${L('These locations have no collection day yet', 'इन लोकेशन का दिन तय नहीं')}: ${noDay.map(g => h(g[0])).join(', ')}
+      <br><a href="#/areas">${L('Set days', 'दिन तय करें')} →</a></div>` : ''}`;
+}
+
+// ---------- Locations: set the collection day of each ----------
+export async function areasPage({ el }) {
+  const { counters, areas } = await db.load('counters', 'areas');
+  const locs = locationNames(counters.filter(c => !c.is_own_shop), areas);
+  const count = loc => counters.filter(c => c.area.trim().toLowerCase() === loc.toLowerCase()).length;
+  el.innerHTML = `
+    <h2>${L('Locations & collection days', 'लोकेशन और कलेक्शन दिन')}</h2>
+    ${setupNotice()}
+    <p><small>${L('Pick the day each location is collected. Several locations can share a day (e.g. Burari and Kirari).',
+      'हर लोकेशन का कलेक्शन दिन चुनें। एक दिन में कई लोकेशन हो सकती हैं (जैसे बुराड़ी और किराड़ी)।')}</small></p>
+    <div class="list">${locs.map(loc => {
+      const a = areaOf(areas, loc);
+      return `<label class="row"><span><b>${h(loc)}</b><br><small>${count(loc)} ${T('dealers', 'डीलर')}</small></span>
+        <select class="day-pick" data-loc="${h(loc)}" style="width:9.5rem;margin:0">
+          <option value="">—</option>
+          ${DAYS.map((d, i) => `<option value="${i}" ${a && a.collection_day === i ? 'selected' : ''}>${T(d[0], d[1])}</option>`).join('')}
+        </select></label>`;
+    }).join('') || emptyState('Add dealers with a location first', 'पहले लोकेशन के साथ डीलर जोड़ें')}</div>`;
+  el.querySelectorAll('.day-pick').forEach(s => s.onchange = () => busy(s, async () => {
+    const day = s.value === '' ? null : +s.value;
+    const a = areaOf(await db.all('areas'), s.dataset.loc);
+    if (a) await db.update('areas', a.id, { collection_day: day });
+    else await db.insert('areas', { name: s.dataset.loc, collection_day: day });
+    toast(`${s.dataset.loc}: ${day === null ? '—' : dayName(day)} ✓`);
+  }));
 }
 
 // ---------- One counter ----------
@@ -37,7 +133,7 @@ export async function counterPage({ el, id }) {
   el.innerHTML = `
     <div class="card">
       <div class="row-head"><h2>${h(c.name)}</h2><a href="#/counter/${id}/edit">${L('Edit', 'बदलें')}</a></div>
-      <p>${h(c.area)} ${c.phone ? `· <a href="tel:${h(c.phone)}">${h(c.phone)}</a>` : ''}</p>
+      <p>${c.area ? '📍 ' + h(c.area) : ''} ${c.handled_by ? `<small class="tag">${h(c.handled_by)}</small>` : ''} ${c.phone ? `· <a href="tel:${h(c.phone)}">${h(c.phone)}</a>` : ''}</p>
       <div class="grid2">
         <div class="stat"><b class="${m.due > 0 ? 'due' : ''}">${money(m.due)}</b>${L('Total due', 'कुल बकाया')}</div>
         <div class="stat"><b>${money(m.unbilled)}</b>${L('Not yet on statement', 'स्टेटमेंट बाकी')}</div>

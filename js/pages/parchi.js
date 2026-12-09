@@ -1,6 +1,7 @@
 import * as db from '../db.js';
 import { L, T, h, money, num, today, fmtDate, toast, go, busy, ask, byId, sum, emptyState, tileLabel, tileDatalist, findTile } from '../ui.js';
 import { stockByTile, godownOf, rateFor } from '../calc.js';
+import { addTileBtn, quickAddTile, quickAddDealer } from '../quick.js';
 
 // ---------- shared ----------
 export function itemLine(it, tiles, suppliers) {
@@ -94,6 +95,7 @@ export async function parchiFormPage({ el, id, query }, mode) {
         : `<label>${L('Dealer', 'डीलर')}<select name="counter" required>
             <option value="">— ${T('choose', 'चुनें')} —</option>
             ${wholesale.map(c => `<option value="${c.id}" ${c.id === preCounter ? 'selected' : ''}>${h(c.name)}${c.area ? ' (' + h(c.area) + ')' : ''}</option>`).join('')}
+            <option value="__new">＋ ${T('New dealer…', 'नया डीलर…')}</option>
           </select></label>`}
       <div class="grid2">
         <label>${L('Sale no.', 'बिक्री नं.')}<input name="parchi_no" inputmode="numeric" value="${h(parchi?.parchi_no || '')}"></label>
@@ -157,7 +159,8 @@ export async function parchiFormPage({ el, id, query }, mode) {
         info.innerHTML = `${h(t.size)} ${h(t.name)} · ${L('Warehouse', 'गोदाम')}: <b class="${g <= 0 ? 'bad-text' : ''}">${g}</b>`;
         if (!row.dataset.manual && counterId()) row.querySelector('.rate').value = rateFor(counterId(), t, rates) || '';
       } else {
-        info.textContent = row.querySelector('.code').value ? T('Unknown code', 'कोड नहीं मिला') : '';
+        const code = row.querySelector('.code').value.trim();
+        info.innerHTML = code ? `<span class="bad-text">${T('Unknown code', 'कोड नहीं मिला')}</span> ${addTileBtn(code)}` : '';
       }
     }
     const amt = num(row.querySelector('.qty').value) * num(row.querySelector('.rate').value);
@@ -172,8 +175,24 @@ export async function parchiFormPage({ el, id, query }, mode) {
     refreshRow(row);
   });
   rowsEl.addEventListener('change', e => refreshRow(e.target.closest('.item-row')));
-  rowsEl.addEventListener('click', e => {
+  rowsEl.addEventListener('click', async e => {
     if (e.target.classList.contains('x')) { e.target.closest('.item-row').remove(); el.querySelector('#total').textContent = money(total()); }
+    const q = e.target.closest('[data-quick-tile]');
+    if (q) {
+      const row = q.closest('.item-row');
+      const t = await quickAddTile(q.dataset.quickTile, tiles, el);
+      if (t) { row.querySelector('.code').value = t.code; refreshRow(row); }
+    }
+  });
+  form.counter?.addEventListener('change', async () => {
+    if (form.counter.value !== '__new') return;
+    const c = await quickAddDealer('', counters, await db.all('areas'));
+    const opt = form.counter.querySelector('[value="__new"]');
+    if (c) {
+      opt.insertAdjacentHTML('beforebegin', `<option value="${c.id}">${h(c.name)}${c.area ? ' (' + h(c.area) + ')' : ''}</option>`);
+      form.counter.value = c.id;
+    } else form.counter.value = '';
+    [...rowsEl.children].forEach(r => { delete r.dataset.manual; refreshRow(r); });
   });
   el.querySelector('#addRow').onclick = () => { addRow(); rowsEl.lastElementChild.querySelector('.code').focus(); };
   form.counter?.addEventListener('change', () => [...rowsEl.children].forEach(r => { delete r.dataset.manual; refreshRow(r); }));
@@ -198,7 +217,7 @@ export async function parchiFormPage({ el, id, query }, mode) {
         if (qty <= 0) return toast(T('Enter boxes for every row', 'हर लाइन में डिब्बे भरें'), true);
         if (own) {
           const t = findTile(tiles, code);
-          if (!t) return toast(T(`Unknown tile code "${code}". Add it in More → Tiles.`, 'टाइल कोड नहीं मिला'), true);
+          if (!t) return toast(T(`Unknown tile code "${code}". Tap "Add this tile" under it.`, 'टाइल कोड नहीं मिला, नीचे "यह टाइल जोड़ें" दबाएँ'), true);
           newItems.push({ tile_id: t.id, qty, rate, amount: qty * rate });
         } else {
           if (!desc) return toast(T('Describe the supplier item', 'सप्लायर का माल लिखें'), true);

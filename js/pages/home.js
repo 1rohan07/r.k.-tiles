@@ -3,7 +3,10 @@ import { L, h, money, today, fmtDate, sum } from '../ui.js';
 import { stockByTile, counterMoney } from '../calc.js';
 
 export async function homePage({ el }) {
-  const { parchis, payments, counters, tiles, stock_moves } = await db.load('parchis', 'payments', 'counters', 'tiles', 'stock_moves');
+  const { parchis, payments, counters, tiles, stock_moves, areas } = await db.load('parchis', 'payments', 'counters', 'tiles', 'stock_moves', 'areas');
+  const todayLocs = areas.filter(a => a.collection_day === new Date().getDay());
+  const isToday = c => todayLocs.some(a => a.name.trim().toLowerCase() === c.area.trim().toLowerCase());
+  const todayDue = sum(counters.filter(c => !c.is_own_shop && isToday(c)), c => counterMoney(c.id, parchis, payments).due);
   const d = today();
   const todays = parchis.filter(p => p.date === d);
   const pending = parchis.filter(p => p.status === 'entered');
@@ -37,6 +40,8 @@ export async function homePage({ el }) {
 
     <div class="tiles-grid">
       <a class="main" href="#/parchi/new"><span class="em">＋</span><span>${L('Record Sale', 'नई बिक्री')}</span></a>
+      <a class="wide" href="#/collect"><span class="em o">🗓</span><span>${L("Today's collection", 'आज का कलेक्शन')}<small>${todayLocs.length
+        ? `${todayLocs.map(a => h(a.name)).join(', ')} · ${money(todayDue)}` : L('Set a day for each location', 'हर लोकेशन का दिन तय करें')}</small></span></a>
       <a class="wide" href="#/stock"><span class="em">📦</span><span>${L('Stock: see & manage', 'स्टॉक देखें और संभालें')}<small>${L(`${totalBoxes} boxes in warehouse`, `गोदाम में ${totalBoxes} डिब्बे`)}</small></span></a>
       <a href="#/import"><span class="em">📥</span>${L('Import sales', 'बिक्री इम्पोर्ट')}<small>${L('notes / photo / Excel', 'नोट्स / फोटो / एक्सेल')}</small></a>
       <a href="#/stock/inward?read=1"><span class="em o">📷</span>${L('Stock from photo', 'फोटो से स्टॉक')}<small>${L('factory bill / notes', 'फैक्ट्री बिल / नोट्स')}</small></a>

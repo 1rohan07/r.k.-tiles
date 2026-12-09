@@ -3,6 +3,7 @@ import { L, T, h, money, num, today, toast, go, busy, tileDatalist, findTile } f
 import { rateFor } from '../calc.js';
 import { parseLines, sheetToLines, readSheet, ocrImage } from '../importer.js';
 import { saveParchi } from './parchi.js';
+import { addTileBtn, quickAddTile, quickAddDealer } from '../quick.js';
 
 const EXAMPLE = `Sharma Tiles #211
 GV601 10
@@ -18,7 +19,7 @@ const FLAG = {
 };
 
 export async function importPage({ el }) {
-  const { tiles, counters, counter_rates: rates, parchis } = await db.load('tiles', 'counters', 'counter_rates', 'parchis');
+  const { tiles, counters, counter_rates: rates, parchis, areas } = await db.load('tiles', 'counters', 'counter_rates', 'parchis', 'areas');
   const wholesale = counters.filter(c => !c.is_own_shop).sort((a, b) => a.name.localeCompare(b.name));
 
   el.innerHTML = `
@@ -81,7 +82,8 @@ export async function importPage({ el }) {
 
   function counterOptions(sel) {
     return `<option value="">— ${T('choose dealer', 'डीलर चुनें')} —</option>` +
-      wholesale.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${h(c.name)}</option>`).join('');
+      wholesale.map(c => `<option value="${c.id}" ${c.id === sel ? 'selected' : ''}>${h(c.name)}${c.area ? ' (' + h(c.area) + ')' : ''}</option>`).join('') +
+      `<option value="__new">＋ ${T('New dealer…', 'नया डीलर…')}</option>`;
   }
 
   function itemRow(it = {}) {
@@ -102,7 +104,7 @@ export async function importPage({ el }) {
     rev.innerHTML = `
       <h3>${L('Check and save', 'जाँचें और सेव करें')}</h3>
       ${groups.map(g => `
-        <div class="card imp-group">
+        <div class="card imp-group" data-heading="${h((g.counterText || '').replace(/#\s*\d+|\b\d{1,2}[-/.]\d{1,2}(?:[-/.]\d{2,4})?\b/g, '').trim())}">
           <div class="row-head">
             <select class="counter ${g.counter_id ? '' : 'missing'}">${counterOptions(g.counter_id)}</select>
             <button type="button" class="x" data-del-group title="remove">✕</button>
@@ -129,8 +131,8 @@ export async function importPage({ el }) {
   function refreshRow(row, cid) {
     const t = findTile(tiles, row.querySelector('.code').value);
     const info = row.querySelector('.info');
-    info.textContent = t ? `${t.size} ${t.name}` : (row.querySelector('.code').value ? T('Unknown code', 'कोड नहीं मिला') : '');
-    info.classList.toggle('bad-text', !t);
+    const code = row.querySelector('.code').value.trim();
+    info.innerHTML = t ? h(`${t.size} ${t.name}`) : code ? `<span class="bad-text">${T('Unknown code', 'कोड नहीं मिला')}</span> ${addTileBtn(code)}` : '';
     if (t && !row.dataset.manual) row.querySelector('.rate').value = cid ? (rateFor(cid, t, rates) || '') : (num(t.default_rate) || '');
     row.querySelector('.amt').textContent = money(num(row.querySelector('.qty').value) * num(row.querySelector('.rate').value));
   }
@@ -157,12 +159,29 @@ export async function importPage({ el }) {
     if (e.target.classList.contains('rate')) e.target.closest('.imp-row').dataset.manual = '1';
     if (g) refreshGroup(g);
   });
-  rev.addEventListener('change', e => {
+  rev.addEventListener('change', async e => {
     const g = e.target.closest('.imp-group');
-    if (e.target.classList.contains('counter')) g.querySelectorAll('.imp-row').forEach(r => delete r.dataset.manual);
+    if (e.target.classList.contains('counter')) {
+      if (e.target.value === '__new') {
+        const c = await quickAddDealer(g.dataset.heading, counters, areas);
+        if (c) {
+          wholesale.push(c);
+          // offer the new dealer in every group's list; pick it here
+          rev.querySelectorAll('select.counter').forEach(s => { const v = s === e.target ? c.id : s.value; s.innerHTML = counterOptions(v); });
+        } else e.target.value = '';
+      }
+      g.querySelectorAll('.imp-row').forEach(r => delete r.dataset.manual);
+    }
     if (g) refreshGroup(g);
   });
-  rev.addEventListener('click', e => {
+  rev.addEventListener('click', async e => {
+    const q = e.target.closest('[data-quick-tile]');
+    if (q) {
+      const row = q.closest('.imp-row');
+      const t = await quickAddTile(q.dataset.quickTile, tiles, el);
+      if (t) { row.querySelector('.code').value = t.code; row.classList.remove('flag'); refreshGroup(row.closest('.imp-group')); }
+      return;
+    }
     const g = e.target.closest('.imp-group');
     if (e.target.closest('[data-del-row]')) { e.target.closest('.imp-row').remove(); refreshGroup(g); }
     else if (e.target.closest('[data-del-group]')) { g.remove(); updateSaveLabel(); }

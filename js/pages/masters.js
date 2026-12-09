@@ -1,5 +1,6 @@
 import * as db from '../db.js';
 import { L, T, h, num, today, addDays, toast, go, busy, ask, emptyState, allSizes, normSize, groupBySize, sizeTitle } from '../ui.js';
+import { locationNames, handlerNames } from '../quick.js';
 
 // ---------- More menu ----------
 export async function morePage({ el }) {
@@ -113,14 +114,18 @@ export async function tileFormPage({ el, id }) {
 
 // ---------- Counters ----------
 export async function counterFormPage({ el, id }) {
-  const c = id ? (await db.all('counters')).find(x => x.id === id) : {};
+  const { counters, areas } = await db.load('counters', 'areas');
+  const c = id ? counters.find(x => x.id === id) : {};
   if (!c) { el.innerHTML = emptyState('Dealer not found', 'डीलर नहीं मिला'); return; }
   el.innerHTML = `
     <h2>${id ? L('Edit dealer', 'डीलर बदलें') : L('New dealer', 'नया डीलर')}</h2>
-    <form class="card form" id="f">
+    <form class="card form" id="f" autocomplete="off">
       <label>${L('Dealer / shop name', 'डीलर का नाम')}<input name="name" required value="${h(c.name || '')}"></label>
       <label>${L('Phone (WhatsApp)', 'फ़ोन')}<input name="phone" type="tel" inputmode="tel" value="${h(c.phone || '')}"></label>
-      <label>${L('Area', 'इलाका')}<input name="area" value="${h(c.area || '')}"></label>
+      <label>${L('Location', 'लोकेशन')}<input name="area" list="loc-dl" value="${h(c.area || '')}"></label>
+      <datalist id="loc-dl">${locationNames(counters, areas).map(l => `<option value="${h(l)}">`).join('')}</datalist>
+      ${c.is_own_shop ? '' : `<label>${L('Handled by (leave empty = our staff)', 'कौन संभालता है (खाली = अपना स्टाफ)')}<input name="handled_by" list="ppl-dl" value="${h(c.handled_by || '')}"></label>
+      <datalist id="ppl-dl">${handlerNames(counters).map(p => `<option value="${h(p)}">`).join('')}</datalist>`}
       <button class="btn primary big">${L('Save', 'सेव करें')}</button>
     </form>`;
   const f = el.querySelector('#f');
@@ -128,6 +133,8 @@ export async function counterFormPage({ el, id }) {
     e.preventDefault();
     busy(f.querySelector('button'), async () => {
       const row = { name: f.name.value.trim(), phone: f.phone.value.trim(), area: f.area.value.trim() };
+      const by = f.handled_by ? f.handled_by.value.trim() : '';
+      if (by || c.handled_by) row.handled_by = by; // only touch the column when it is used
       let cid = id;
       if (id) await db.update('counters', id, row); else [{ id: cid }] = await db.insert('counters', row);
       toast(T('Saved', 'सेव हो गया') + ' ✓');

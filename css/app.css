@@ -267,6 +267,11 @@ body:has(.login) { background: var(--grad); min-height: 100vh; }
 .dialog-wrap { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 1rem; }
 .dialog { background: #fff; border-radius: var(--radius); padding: 1.1rem; width: min(360px, 100%); }
 .dialog p { margin: 0 0 1rem; font-size: 1.05rem; }
+.dialog { max-height: 90vh; overflow-y: auto; }
+.dialog h3 { margin-top: 0; }
+.btn.mini-btn { padding: .3rem .6rem; font-size: .82rem; border-radius: 9px; margin-top: .25rem; }
+.btn.mini-btn .hi { display: inline; margin-left: .25em; }
+a.chip { text-decoration: none; }
 
 @media print {
   .top, .nav, .no-print, .toast { display: none !important; }
